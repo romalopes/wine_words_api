@@ -39,10 +39,13 @@
           <li style="margin: 8px 0;">Access exclusive content</li>
         </ul>
         <p style="text-align: center; margin: 25px 0 0;">
-          <a href="<%= EmailVerification.frontend_url %>/auth/register?email=<%= ERB::Util.url_encode(@contact_message.email) %>" style="display: inline-block; background: #27615e; color: white; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: 600;">Create Free Account</a>
+          <a href="<%= EmailVerification.frontend_url %>/login" style="display: inline-block; background: #27615e; color: white; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: 600;">Create Free Account</a>
         </p>
         <p style="font-size: 13px; color: #766963; text-align: center; margin-top: 15px;">
-          Already have an account? <a href="<%= EmailVerification.frontend_url %>/auth/login?email=<%= ERB::Util.url_encode(@contact_message.email) %>" style="color: #27615e;">Sign in</a>
+          Already have an account? <a href="<%= EmailVerification.frontend_url %>/login" style="color: #27615e;">Sign in</a>
+        </p>
+        <p style="font-size: 13px; color: #766963; text-align: center; margin-top: 10px;">
+          Once on the page, click "Create an account" to switch to sign-up mode.
         </p>
       </div>
       <p style="font-size: 14px; color: #766963; margin-top: 20px;">

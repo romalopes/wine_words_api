@@ -18,6 +18,7 @@ By creating a free Wine Words account, you can:
 • View and manage your wine submissions
 • Save your favorite wines and tasting notes
 • Access exclusive content
-Create your free account: <%= EmailVerification.frontend_url %>/auth/register?email=<%= ERB::Util.url_encode(@contact_message.email) %>
-Already have an account? Sign in: <%= EmailVerification.frontend_url %>/auth/login?email=<%= ERB::Util.url_encode(@contact_message.email) %>
+Create your free account: <%= EmailVerification.frontend_url %>/login
+Already have an account? Sign in: <%= EmailVerification.frontend_url %>/login
+Once on the page, click "Create an account" to switch to sign-up mode.
 — The Wine Words Team
