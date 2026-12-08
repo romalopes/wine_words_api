@@ -17,7 +17,7 @@ class Api::V1::RegionsController < ApplicationController
   def index
     regions = Region.includes(:country, :parent).order(:name)
     return if render_paginated(regions) { |items| items.map { |r| region_json(r) } }
-    render json: regions.map { |r| region_json(r) }
+    render json: regions.limit(50).map { |r| region_json(r) }
   end
 
   def tree
@@ -115,8 +115,8 @@ class Api::V1::RegionsController < ApplicationController
   private
 
   def set_region
-    @region = Region.includes(:country).find_by(slug: params[:id]) ||
-              Region.includes(:country).find(params[:id])
+    @region = Region.includes(:country, :parent).find_by(slug: params[:id]) ||
+              Region.includes(:country, :parent).find(params[:id])
   rescue ActiveRecord::RecordNotFound
     render json: { error: "Region not found" }, status: :not_found
   end
