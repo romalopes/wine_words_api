@@ -15,7 +15,8 @@ class Api::V1::RegionsController < ApplicationController
   before_action :set_region, only: [ :update, :destroy, :link_wine, :link_producer ]
 
   def index
-    regions = Region.includes(:country).order(:name)
+    regions = Region.includes(:country, :parent).order(:name)
+    return if render_paginated(regions) { |items| items.map { |r| region_json(r) } }
     render json: regions.map { |r| region_json(r) }
   end
 

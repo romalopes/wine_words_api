@@ -199,9 +199,9 @@ class Api::V1::WinesController < ApplicationController
       if query.present?
         scope = Wine.where("name ILIKE ?", "%#{query}%")
         scope = scope.where(producer_id: producer_id) if producer_id
-        scope.includes(:vintages).order(:name).limit(20)
+        scope.includes(:vintages, :producer).order(:name).limit(20)
       elsif producer_id
-        Wine.where(producer_id: producer_id).includes(:vintages).order(:name).limit(50)
+        Wine.where(producer_id: producer_id).includes(:vintages, :producer).order(:name).limit(50)
       else
         Wine.none
       end
