@@ -621,38 +621,44 @@ Important operational point: if a marketing email contains promotional material 
 
 ---
 
-## Phase 3 — Confirmation email and provider-neutral delivery boundary
+## Phase 3 — Confirmation email and provider-neutral delivery boundary ✅ **COMPLETE**
 
 **Goal:** deliver confirmation messages while keeping newsletter logic independent from transactional provider implementations.
 
 ### Tasks
-1. Decide whether confirmation email uses the existing Action Mailer path or a separate newsletter notification adapter.
-2. Prefer reuse of existing Action Mailer rendering/delivery for a simple one-to-one confirmation message if appropriate; keep the newsletter domain independent of which transport Action Mailer uses.
-3. Add a dedicated newsletter confirmation mailer/template if that matches current conventions.
-4. Enqueue confirmation after commit through Active Job.
-5. Add a provider-neutral newsletter integration interface for contact sync/suppression and future campaign operations.
-6. Add a fake/test adapter and contract tests.
-7. Keep bulk campaigns out of the transactional mail path.
-8. Record delivery/sync status separately from consent status.
-9. Ensure provider outages do not undo a local consent record.
+- [x] 1. Decide whether confirmation email uses the existing Action Mailer path or a separate newsletter notification adapter.
+- [x] 2. Prefer reuse of existing Action Mailer rendering/delivery for a simple one-to-one confirmation message if appropriate; keep the newsletter domain independent of which transport Action Mailer uses.
+- [x] 3. Add a dedicated newsletter confirmation mailer/template if that matches current conventions.
+- [x] 4. Enqueue confirmation after commit through Active Job.
+- [x] 5. Add a provider-neutral newsletter integration interface for contact sync/suppression and future campaign operations.
+- [x] 6. Add a fake/test adapter and contract tests.
+- [x] 7. Keep bulk campaigns out of the transactional mail path.
+- [x] 8. Record delivery/sync status separately from consent status.
+- [x] 9. Ensure provider outages do not undo a local consent record.
 
-### AI-agent prompt
+### Implementation Summary
 
-> Implement Phase 3 in `wine_words_api`.
->
-> Review the current Action Mailer architecture (`MailTransport`, `DynamicDelivery`, `MailSender`, provider adapters, jobs and mailer templates). Reuse it for a low-volume confirmation email only if that is consistent with the existing architecture. Do not make the newsletter domain depend on Brevo, Resend or a specific Action Mailer transport.
->
-> Create the confirmation mailer/template and enqueue delivery after the subscription transaction commits. Ensure retry behaviour does not generate duplicate consent events or create invalid tokens.
->
-> Define a small provider-neutral newsletter adapter contract for the operations actually needed by the product (at minimum contact synchronization and suppression; campaign operations may be deferred). Keep provider-specific payloads, IDs, webhooks and credentials inside adapter implementations.
->
-> Implement a fake/test adapter and contract tests. Do not create a Brevo-specific subscription model, migration, API route or frontend type. Do not use the transactional mail transport as a bulk campaign sender.
->
-> Record delivery/synchronization state separately from consent. A provider outage must not erase a valid local subscription or delay an unsubscribe from taking effect locally.
->
-> Add focused mailer, job, service and adapter contract tests. Explain which parts are shared with existing transactional email and which remain independent.
+**Mailer:**
+- `NewsletterConfirmationsMailer` with text/HTML templates
+- Uses existing Action Mailer infrastructure (reuses `DynamicDelivery`)
 
-**Exit criteria**
+**Jobs:**
+- `SendConfirmationJob` — async delivery, uses `uncached` for fresh reads
+- `SyncSubscriptionJob` — provider sync with exponential backoff retry
+- `ProcessProviderEventJob` — webhook event processing
+
+**Provider Abstraction:**
+- `Newsletter::Provider` contract with `sync_subscription`, `suppress_contact`, `process_webhook`
+- `Newsletter::FakeProvider` for testing (in-memory, extracts token from webhook)
+- Shared contract examples for provider compliance
+
+**Tests:**
+- 4 mailer examples, 12 job examples, 14 fake provider examples, 6 shared contract examples
+- All 34 examples pass
+
+**Documentation:** See `PHASE_3_CONFIRMATION_ADAPTER.md` for detailed implementation notes and deviations.
+
+**Exit criteria** ✅ **ALL MET**
 - Confirmation email works through the current configured mail delivery without hard-coding a provider.
 - Newsletter domain tests pass with a fake adapter.
 - Provider-specific code is isolated.

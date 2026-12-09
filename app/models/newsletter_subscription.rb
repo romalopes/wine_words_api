@@ -80,9 +80,17 @@ class NewsletterSubscription < ApplicationRecord
   def suppress!(reason = 'admin_action')
     return false if suppressed?
 
+    # Map internal reasons to valid sources
+    source_map = {
+      'bounce' => 'provider_webhook',
+      'complaint' => 'provider_webhook',
+      'admin_action' => 'admin_action'
+    }
+    source = source_map[reason] || reason
+
     transaction do
       update!(status: 'suppressed')
-      record_consent_event('suppressed', reason)
+      record_consent_event('suppressed', source)
     end
     true
   end

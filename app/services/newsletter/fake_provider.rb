@@ -26,11 +26,13 @@ module Newsletter
 
     def process_webhook(payload, signature)
       @webhook_events << { payload: payload, signature: signature, received_at: Time.current }
-      # Normalize to internal event format
+      # Normalize to internal event format - handle both string and symbol keys
+      normalized_payload = payload.with_indifferent_access
       {
-        event_type: payload['event_type'],
-        email: payload['email'],
-        timestamp: payload['timestamp'] || Time.current,
+        event_type: normalized_payload[:event_type],
+        email: normalized_payload[:email],
+        timestamp: normalized_payload[:timestamp] || Time.current,
+        token: normalized_payload[:token],
         provider_data: payload
       }
     end
