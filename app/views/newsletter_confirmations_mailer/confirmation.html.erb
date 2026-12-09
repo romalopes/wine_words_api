@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  </head>
+  <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+    <div style="background: linear-gradient(135deg, #7f4f24 0%, #5a3d1a 100%); padding: 30px; border-radius: 8px 8px 0 0;">
+      <h1 style="color: #fff; margin: 0; font-size: 28px;">Wine Words</h1>
+      <p style="color: #f0e6d8; margin: 10px 0 0;">Newsletter Confirmation</p>
+    </div>
+
+    <div style="background: #fff; padding: 30px; border: 1px solid #e0e0e0; border-top: none; border-radius: 0 0 8px 8px;">
+      <p style="font-size: 16px;">Thanks for subscribing to the Wine Words newsletter!</p>
+
+      <p style="font-size: 16px;">Please confirm your subscription by clicking the button below:</p>
+
+      <div style="text-align: center; margin: 30px 0;">
+        <a href="<%= @confirmation_url %>" style="background: #7f4f24; color: #fff; padding: 14px 28px; text-decoration: none; border-radius: 4px; font-weight: 600; display: inline-block;">Confirm Subscription</a>
+      </div>
+
+      <p style="font-size: 14px; color: #666;">This link will expire in 24 hours.</p>
+
+      <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;">
+
+      <p style="font-size: 14px; color: #666;">If you didn't request this subscription, you can safely ignore this email.</p>
+
+      <p style="font-size: 14px; color: #666;">To unsubscribe at any time, visit: <a href="<%= @unsubscribe_url %>" style="color: #7f4f24;">Unsubscribe</a></p>
+    </div>
+
+    <div style="text-align: center; margin-top: 20px; padding: 20px; color: #999; font-size: 12px;">
+      <p>Wine Words &mdash; Wine articles, reviews, and insights</p>
+      <p><a href="https://winewords.example.com" style="color: #7f4f24;">winewords.example.com</a></p>
+    </div>
+  </body>
+</html>

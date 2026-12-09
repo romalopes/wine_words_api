@@ -418,6 +418,7 @@ class User < ApplicationRecord
       return false if deleted?
       update!(deleted_at: Time.current)
       revoke_sessions!
+      NewsletterSubscription.detach_from_user(self)
     end
     true
   end

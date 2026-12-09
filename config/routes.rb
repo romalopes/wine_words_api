@@ -503,6 +503,20 @@ get "invoices/report", to: "api/v1/invoices#report", as: :invoices_report, defau
       get "account/producers", to: "accounts#my_producers"
       get "account/notification_preferences", to: "accounts#show_notification_preferences"
       patch "account/notification_preferences", to: "accounts#update_notification_preferences"
+
+      # --- Newsletter (public + authenticated) ----------------------------------- #
+      # Public endpoints - generic responses to prevent enumeration
+      post "newsletter/subscriptions", to: "newsletter_subscriptions#create"
+      get "newsletter/confirm", to: "newsletter_confirmations#show"
+      post "newsletter/unsubscribe", to: "newsletter_unsubscribes#create"
+
+      # Authenticated endpoints - full status for current user
+      get "account/newsletter_subscription", to: "account_newsletter_subscriptions#show"
+      post "account/newsletter_subscription", to: "account_newsletter_subscriptions#create"
+
+      # Provider webhook endpoint
+      post "newsletter/provider_webhooks/:provider", to: "newsletter_provider_webhooks#create"
+
       resources :subscriptions, only: [ :index, :show, :create, :update, :destroy ]
     end
   end

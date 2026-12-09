@@ -44,6 +44,14 @@ RSpec.configure do |config|
   # instead of true.
   config.use_transactional_fixtures = true
 
+  # Allow opting out of transactional fixtures for specific examples
+  config.around(:each, :skip_transaction) do |example|
+    was_transactional = config.use_transactional_fixtures
+    config.use_transactional_fixtures = false
+    example.run
+    config.use_transactional_fixtures = was_transactional
+  end
+
   # Infer spec type from file location (model specs, request specs, etc.)
   config.infer_spec_type_from_file_location!
 

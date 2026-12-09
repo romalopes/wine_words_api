@@ -131,6 +131,7 @@ class AccountDeletionService
             "deleted_at was not persisted" unless @user.class.where(id: @user.id).where("deleted_at IS NOT NULL").exists?
       @user.reload
       revoke_sessions!
+      NewsletterSubscription.detach_from_user(@user)
       audit("soft_delete", nil)
       scheduled = true
     end
