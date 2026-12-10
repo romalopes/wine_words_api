@@ -41,7 +41,9 @@ module Newsletter
         digest = Newsletter::TokenGenerator.digest_token(@raw_token)
         NewsletterSubscription.find_by(unsubscribe_token_digest: digest)
       elsif @user.present?
-        NewsletterSubscription.for_user(@user).first
+        # Find by user first, then fall back to email (for anonymous subscriptions
+        # created via public form before the user logged in).
+        NewsletterSubscription.for_user(@user).first || NewsletterSubscription.for_email(@user.email).first
       end
     end
 
