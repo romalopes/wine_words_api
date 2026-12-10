@@ -517,6 +517,15 @@ get "invoices/report", to: "api/v1/invoices#report", as: :invoices_report, defau
       # Provider webhook endpoint
       post "newsletter/provider_webhooks/:provider", to: "newsletter_provider_webhooks#create"
 
+      # Admin newsletter endpoints
+      namespace :admin do
+        get "newsletter/dashboard", to: "newsletter#dashboard"
+        get "newsletter/subscriptions", to: "newsletter#index"
+        get "newsletter/subscriptions/:id", to: "newsletter#show"
+        post "newsletter/sync", to: "newsletter#sync"
+        get "newsletter/sync_logs", to: "newsletter#sync_logs"
+      end
+
       resources :subscriptions, only: [ :index, :show, :create, :update, :destroy ]
     end
   end

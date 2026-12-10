@@ -1,6 +1,7 @@
 class NewsletterSubscription < ApplicationRecord
   STATUSES = %w[pending subscribed unsubscribed suppressed].freeze
   SOURCES = %w[public_form signup account_settings admin_import admin_manual].freeze
+  SYNC_STATUSES = %w[never_synced synced failed pending].freeze
 
   belongs_to :user, optional: true
   has_many :consent_events, class_name: 'NewsletterConsentEvent', dependent: :destroy
@@ -9,6 +10,7 @@ class NewsletterSubscription < ApplicationRecord
   validates :email, presence: true, uniqueness: true
   validates :status, inclusion: { in: STATUSES }
   validates :source, inclusion: { in: SOURCES }
+  validates :sync_status, inclusion: { in: SYNC_STATUSES }
 
   scope :eligible_for_campaign, -> { where(status: 'subscribed') }
   scope :pending_confirmation, -> { where(status: 'pending') }
@@ -16,6 +18,10 @@ class NewsletterSubscription < ApplicationRecord
   scope :suppressed, -> { where(status: 'suppressed') }
   scope :for_user, ->(user) { where(user_id: user.id) }
   scope :for_email, ->(email) { where(email: Newsletter::EmailNormalizer.normalize(email)) }
+
+  scope :needs_sync, -> { where(status: 'subscribed').where(sync_status: ['never_synced', 'failed']) }
+  scope :synced, -> { where(sync_status: 'synced') }
+  scope :sync_failed, -> { where(sync_status: 'failed') }
 
   # Handle user soft deletion - preserve subscription but detach user_id
   def self.detach_from_user(user)

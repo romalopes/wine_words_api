@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_071139) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_011510) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -501,8 +501,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_071139) do
     t.datetime "created_at", null: false
     t.citext "email", null: false
     t.timestamptz "last_subscribed_at"
+    t.timestamptz "last_synced_at"
     t.string "source", limit: 30, null: false
     t.string "status", limit: 20, default: "pending", null: false
+    t.string "sync_status", default: "never_synced", null: false
     t.string "unsubscribe_token_digest", limit: 64
     t.timestamptz "unsubscribed_at"
     t.datetime "updated_at", null: false
@@ -510,10 +512,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_071139) do
     t.index ["confirmation_token_digest"], name: "index_newsletter_subscriptions_on_confirmation_token_digest"
     t.index ["email"], name: "index_newsletter_subscriptions_on_email", unique: true
     t.index ["status"], name: "index_newsletter_subscriptions_on_eligible_status", where: "((status)::text = ANY ((ARRAY['subscribed'::character varying, 'pending'::character varying])::text[]))"
+    t.index ["sync_status"], name: "index_newsletter_subscriptions_on_sync_status"
     t.index ["unsubscribe_token_digest"], name: "index_newsletter_subscriptions_on_unsubscribe_token_digest"
     t.index ["user_id"], name: "index_newsletter_subscriptions_on_user_id"
     t.check_constraint "source::text = ANY (ARRAY['public_form'::character varying, 'signup'::character varying, 'account_settings'::character varying, 'admin_import'::character varying, 'admin_manual'::character varying]::text[])", name: "newsletter_subscriptions_source_check"
     t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'subscribed'::character varying, 'unsubscribed'::character varying, 'suppressed'::character varying]::text[])", name: "newsletter_subscriptions_status_check"
+    t.check_constraint "sync_status::text = ANY (ARRAY['never_synced'::character varying, 'synced'::character varying, 'failed'::character varying, 'pending'::character varying]::text[])", name: "newsletter_subscriptions_sync_status_check"
   end
 
   create_table "notification_events", force: :cascade do |t|
