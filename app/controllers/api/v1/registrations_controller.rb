@@ -25,6 +25,9 @@ class Api::V1::RegistrationsController < Devise::RegistrationsController
     yield resource if block_given?
 
     if resource.persisted?
+      # Handle newsletter consent if explicitly given
+      handle_newsletter_consent(resource)
+
       if EmailVerification.require?
         EmailVerificationService.send_verification(resource) if EmailVerification.auto_send_on_signup?
         render json: {
@@ -60,8 +63,39 @@ class Api::V1::RegistrationsController < Devise::RegistrationsController
   end
 
   def sign_up_params
-    params.require(:user).permit(:first_name, :last_name, :email, :password, :password_confirmation, :turnstile_token)
+    params.require(:user).permit(:first_name, :last_name, :email, :password, :password_confirmation, :turnstile_token, :newsletter_consent)
   end
+
+  def handle_newsletter_consent(user)
+    consent_value = params.dig(:user, :newsletter_consent)
+    # Only process if explicitly truthy (checkbox checked)
+    return unless ActiveModel::Type::Boolean.new.cast(consent_value)
+
+    # Find or create newsletter subscription for this email
+    email = Newsletter::EmailNormalizer.normalize(user.email)
+    subscription = NewsletterSubscription.find_or_initialize_by(email: email)
+
+    if subscription.new_record?
+      # Create new subscription with consent
+      subscription.assign_attributes(
+        source: 'signup',
+        status: 'pending',
+        user: user
+      )
+      subscription.save!
+      subscription.record_consent_event('subscribed', 'signup')
+      subscription.generate_confirmation_token!
+      Newsletter::SendConfirmationJob.perform_later(subscription.id, subscription.confirmation_token_digest)
+    else
+      # Link existing subscription to user if safe
+      if subscription.status == 'subscribed' || subscription.status == 'pending'
+        subscription.update!(user: user) unless subscription.user_id.present?
+      end
+      # Record consent event for this signup
+      subscription.record_consent_event('subscribed', 'signup')
+    end
+  end
+end
 
   def respond_with(current_user, _opts = {})
     if current_user.persisted?
