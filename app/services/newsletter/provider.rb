@@ -8,8 +8,16 @@ module Newsletter
       @provider ||= if Rails.env.test?
                       Newsletter::FakeProvider.new
                     else
-                      provider_class = AppSetting.newsletter_provider_class
-                      provider_class.constantize.new if provider_class
+                      provider_name = AppSetting.newsletter_provider&.downcase
+                      case provider_name
+                      when "brevo"
+                        Newsletter::BrevoProvider.new
+                      when nil, ""
+                        Rails.logger.warn("[Newsletter] No provider configured, using FakeProvider")
+                        Newsletter::FakeProvider.new
+                      else
+                        raise ProviderNotConfiguredError, "Unknown newsletter provider: #{provider_name}"
+                      end
                     end
     end
 

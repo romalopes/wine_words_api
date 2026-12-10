@@ -10,15 +10,14 @@ class Api::V1::NewsletterProviderWebhooksController < ApplicationController
     return head :not_found unless provider
     return head :bad_request unless provider.capabilities[:supports_webhooks]
 
-    # Verify webhook signature (provider-specific)
-    signature = request.headers['X-Webhook-Signature'] || request.headers['X-Signature']
-    unless verify_signature(provider_name, signature, request.body.read)
+    # Read body once for signature verification and parsing
+    body = request.body.read
+    signature = request.headers['X-Brevo-Signature'] || request.headers['X-Signature']
+    unless verify_signature(provider_name, signature, body)
       return head :unauthorized
     end
 
-    # Rewind body for parsing
-    request.body.rewind
-    payload = JSON.parse(request.body.read)
+    payload = JSON.parse(body)
 
     # Process webhook asynchronously
     Newsletter::ProcessProviderEventJob.perform_later(provider_name, payload, signature)

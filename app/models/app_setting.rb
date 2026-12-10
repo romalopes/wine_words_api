@@ -28,7 +28,20 @@ class AppSetting < ApplicationRecord
     "invoice_gst_rate" => "0.10",
     # Invoice "from" address (IDENTITY_214): sender used by InvoiceMailer.
     # Falls back to the INVOICE_FROM_EMAIL env var, then billing@winewords.com.
-    "invoice_from_email" => ENV["INVOICE_FROM_EMAIL"].presence || ENV["MAIL_FROM"] || "billing@winewords.com"
+    "invoice_from_email" => ENV["INVOICE_FROM_EMAIL"].presence || ENV["MAIL_FROM"] || "billing@winewords.com",
+    # Newsletter provider (IDENTITY_217): which marketing provider to use.
+    # Options: "brevo" (default), or leave blank for test mode.
+    "newsletter_provider" => "brevo",
+    # Brevo API key for newsletter marketing (IDENTITY_217).
+    "brevo_api_key" => ENV["BREVO_API_KEY"],
+    # Brevo webhook secret for signature verification (IDENTITY_217).
+    "brevo_webhook_secret" => ENV["BREVO_WEBHOOK_SECRET"],
+    # Brevo contact list ID for newsletter subscribers (IDENTITY_217).
+    "brevo_list_id" => ENV["BREVO_NEWSLETTER_LIST_ID"],
+    # Brevo sender email for newsletter campaigns (IDENTITY_217).
+    "brevo_sender_email" => ENV["BREVO_SENDER_EMAIL"],
+    # Brevo sender name for newsletter campaigns (IDENTITY_217).
+    "brevo_sender_name" => ENV["BREVO_SENDER_NAME"]
   }.freeze
 
   validates :key, presence: true, uniqueness: true
@@ -42,6 +55,8 @@ class AppSetting < ApplicationRecord
     invoice_from_email
     sample_shipping_address
     invoice_bank_name invoice_account_name invoice_bsb invoice_account_number
+    newsletter_provider brevo_api_key brevo_webhook_secret brevo_list_id
+    brevo_sender_email brevo_sender_name
   ].freeze
 
   # Audit-trail master switch: when false, the Auditable concern skips
@@ -129,6 +144,38 @@ class AppSetting < ApplicationRecord
 
   def self.show_taste_parameters?
     boolean("show_taste_parameters")
+  end
+
+  # Newsletter provider (IDENTITY_217): which marketing provider to use.
+  # Options: "brevo" (default), or leave blank for test mode.
+  def self.newsletter_provider
+    string("newsletter_provider") || "brevo"
+  end
+
+  # Brevo API key for newsletter marketing (IDENTITY_217).
+  def self.brevo_api_key
+    string("brevo_api_key")
+  end
+
+  # Brevo webhook secret for signature verification (IDENTITY_217).
+  def self.brevo_webhook_secret
+    string("brevo_webhook_secret")
+  end
+
+  # Brevo contact list ID for newsletter subscribers (IDENTITY_217).
+  def self.brevo_list_id
+    val = string("brevo_list_id")
+    val&.to_i if val.present?
+  end
+
+  # Brevo sender email for newsletter campaigns (IDENTITY_217).
+  def self.brevo_sender_email
+    string("brevo_sender_email")
+  end
+
+  # Brevo sender name for newsletter campaigns (IDENTITY_217).
+  def self.brevo_sender_name
+    string("brevo_sender_name")
   end
 
   # Wine Words review fee (IDENTITY_214): returns the configured amount as a

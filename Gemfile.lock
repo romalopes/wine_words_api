@@ -75,6 +75,8 @@ GEM
       securerandom (>= 0.3)
       tzinfo (~> 2.0, >= 2.0.5)
       uri (>= 0.13.1)
+    addressable (2.10.0)
+      public_suffix (>= 2.0.2, < 8.0)
     ast (2.4.3)
     aws-eventstream (1.4.0)
     aws-partitions (1.1282.0)
@@ -103,6 +105,10 @@ GEM
       msgpack (~> 1.2)
     brakeman (8.1.0)
       racc
+    brevo (2.0.0)
+      addressable (~> 2.3, >= 2.3.0)
+      json (~> 2.1, >= 2.1.0)
+      typhoeus (~> 1.0, >= 1.0.1)
     builder (3.3.0)
     bundler-audit (0.9.3)
       bundler (>= 1.2.0)
@@ -145,6 +151,9 @@ GEM
     erubi (1.13.1)
     et-orbi (1.4.2)
       tzinfo
+    ethon (0.19.2)
+      ffi (>= 1.15.0)
+      logger
     ffi (1.17.4-aarch64-linux-gnu)
     ffi (1.17.4-aarch64-linux-musl)
     ffi (1.17.4-arm-linux-gnu)
@@ -268,6 +277,7 @@ GEM
     psych (5.4.0)
       date
       stringio
+    public_suffix (7.1.0)
     puma (8.0.2)
       nio4r (~> 2.0)
     pundit (2.5.2)
@@ -426,6 +436,8 @@ GEM
     turbo-rails (2.0.23)
       actionpack (>= 7.1.0)
       railties (>= 7.1.0)
+    typhoeus (1.8.0)
+      ethon (>= 0.19.2, < 0.20.0)
     tzinfo (2.0.6)
       concurrent-ruby (~> 1.0)
     unicode-display_width (3.2.0)
@@ -465,6 +477,7 @@ DEPENDENCIES
   bcrypt (~> 3.1.7)
   bootsnap
   brakeman
+  brevo (~> 2.0)
   bundler-audit
   csv
   debug
