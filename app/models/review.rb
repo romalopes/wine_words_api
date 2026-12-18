@@ -24,7 +24,7 @@ class Review < ApplicationRecord
   has_many :followers, through: :follows, source: :user
 
   STATUSES = %w[draft published archived].freeze
-  SOURCES = %w[manual substack wine_front].freeze
+  SOURCES = %w[manual substack wine_front decanter].freeze
 
   validates :score, presence: true,
                     numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: 100 }
@@ -102,7 +102,7 @@ before_save :update_search_vector, unless: :status_only_update?
     # Score < 85: only visible to wine managers (admin/editor/reviewer),
     #             review author, or producer members (owner/manager/contributor)
     base = where(status: "published")
-    
+
     if user&.wine_manager?
       # Wine managers see all published reviews (and their own drafts via the .or below)
       base.or(where(user: user))

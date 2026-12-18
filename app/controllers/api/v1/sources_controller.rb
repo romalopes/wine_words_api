@@ -1,4 +1,4 @@
-# Read-only overview of content sources (manual / substack / wine_front) with
+# Read-only overview of content sources (manual / substack / wine_front / decanter) with
 # per-source counts of reviews and articles. Sources are a fixed enum on both
 # models rather than a table, so this computes the counts directly (mirroring
 # categories#counts) instead of iterating records.
@@ -31,7 +31,8 @@ class Api::V1::SourcesController < ApplicationController
     {
       "manual" => "Manual",
       "substack" => "Substack",
-      "wine_front" => "WineFront"
+      "wine_front" => "WineFront",
+      "decanter" => "Decanter"
     }[value] || value.titleize
   end
 end

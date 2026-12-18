@@ -31,7 +31,7 @@ class Article < ApplicationRecord
   has_many :follows, as: :followable, dependent: :destroy
   has_many :followers, through: :follows, source: :user
 
-  SOURCES = %w[manual substack wine_front].freeze
+  SOURCES = %w[manual substack wine_front decanter].freeze
   STATUSES = %w[draft published archived].freeze
 
   # Analytics lifecycle: hard-delete events on destroy, soft-exclude on
