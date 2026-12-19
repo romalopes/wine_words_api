@@ -11,7 +11,7 @@ wine_countries_data = [
   { name: "Austria",        code: "AT", continent: "Europe",        flag_emoji: "🇦🇹", is_wine_country: true },
   { name: "Chile",          code: "CL", continent: "South America", flag_emoji: "🇨🇱", is_wine_country: true },
   { name: "Croatia",        code: "HR", continent: "Europe",        flag_emoji: "🇭🇷", is_wine_country: false },
-  { name: "France",         code: "FR", continent: "Europe",        flag_emoji: "🇫🇷", is_wine_country: false },
+  { name: "France",         code: "FR", continent: "Europe",        flag_emoji: "🇫🇷", is_wine_country: true },
   { name: "Georgia",        code: "GE", continent: "Asia",          flag_emoji: "🇬🇪", is_wine_country: false },
   { name: "Germany",        code: "DE", continent: "Europe",        flag_emoji: "🇩🇪", is_wine_country: true },
   { name: "Greece",         code: "GR", continent: "Europe",        flag_emoji: "🇬🇷", is_wine_country: true },
