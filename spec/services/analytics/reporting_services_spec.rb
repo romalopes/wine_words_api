@@ -198,6 +198,14 @@ RSpec.describe "Analytics reporting services" do
       expect(without_zero[:rows].map { |r| r[:content_id] }).not_to include(zero_view_article.id)
     end
 
+    it "treats the query-string value include_zero_views=false like omitting it" do
+      result = described_class.call(scope, resolve_period({ "period" => "30d" }),
+                                    params.merge(include_zero_views: "false"))
+
+      expect(result[:total]).to eq(5)
+      expect(result[:rows].map { |r| r[:content_id] }).not_to include(zero_view_article.id)
+    end
+
     it "paginates deterministically and reports the unpaginated total" do
       period = resolve_period({ "period" => "30d" })
       page_one = described_class.call(scope, period, params.merge(per_page: 3, page: 1))

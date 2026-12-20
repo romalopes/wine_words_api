@@ -27,7 +27,11 @@ module Analytics
       dir     = DIRECTIONS.include?(@params[:direction].to_s) ? @params[:direction].to_s : "desc"
       page    = [ @params[:page].to_i, 1 ].max
       per_page = [ @params[:per_page].to_i, 1 ].max.clamp(1, 100)
-      include_zero = @params[:include_zero_views].present?
+      # Query-string params arrive as strings: "false" is present? in Ruby,
+      # so a plain present? check treated include_zero_views=false as true and
+      # the dashboard's "Include items with zero views" unchecked state had no
+      # effect. Cast instead: true/"true" → include, false/"false"/absent → skip.
+      include_zero = ActiveModel::Type::Boolean.new.cast(@params[:include_zero_views]) ? true : false
 
       # Load all authorized content with pre-aggregated metrics
       all_content = load_all_content(include_zero)

@@ -95,6 +95,17 @@ RSpec.describe "Analytics report caching", type: :request do
     expect(response).to have_http_status(:ok)
   end
 
+  it "keys top_content on the zero-view filter" do
+    sign_in admin
+    expect(Analytics::TopContent).to receive(:call).twice.and_call_original
+
+    base = { period: "30d", sort: "views", direction: "desc", page: 1, per_page: 20 }
+    get "/api/v1/analytics/top_content", params: base.merge(include_zero_views: "true")
+    expect(response).to have_http_status(:ok)
+    get "/api/v1/analytics/top_content", params: base.merge(include_zero_views: "false")
+    expect(response).to have_http_status(:ok)
+  end
+
   it "keys the reports on the resolved period" do
     sign_in admin
     expect(Analytics::Summary).to receive(:call).twice.and_call_original

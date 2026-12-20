@@ -122,7 +122,8 @@ module Api
         end
 
         # Params Analytics::TopContent actually reads. content_type/grouping
-        # are ignored by that service.
+        # are ignored by that service. include_zero_views is cast the same way
+        # the service casts it so "false" and "true" never share an entry.
         def top_content_cache_key_parts
           p = reporting_params
           [
@@ -130,7 +131,7 @@ module Api
             p[:direction].to_s,
             p[:page].to_i,
             p[:per_page].to_i,
-            p[:include_zero_views].present?
+            ActiveModel::Type::Boolean.new.cast(p[:include_zero_views]) ? true : false
           ]
         end
 

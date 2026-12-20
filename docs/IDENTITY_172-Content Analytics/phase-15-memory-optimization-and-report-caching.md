@@ -34,6 +34,7 @@ Events tab is the only place that can confirm it (see §7).
 | 5 | `resolve_period` ran `SELECT MIN(viewed_at) FROM analytics_events WHERE accepted` on every analytics request (3× per dashboard load). |
 | 6 | **`config/puma.rb` truthiness bug**: `plugin :solid_queue if ENV["SOLID_QUEUE_IN_PUMA"]` — the web service sets the *string* `"false"`, which is truthy in Ruby, so the plugin still loaded and forked a Solid Queue supervisor **inside the web instance** on top of the dedicated `wine-words-worker` service. |
 | 7 | The analytics endpoints ignore `content_type` (summary/timeseries) and `grouping` (summary/top_content) but the frontend sent every param to every endpoint. |
+| 8 | `include_zero_views=false` is sent by the frontend as the string `"false"`, and `TopContent` used `@params[:include_zero_views].present?` — `"false"` is present? → the "Include items with zero views" unchecked state had no effect. Fixed with an `ActiveModel::Type::Boolean` cast (mirrored in the cache key). |
 
 ## 3. Changes
 
@@ -41,6 +42,7 @@ Events tab is the only place that can confirm it (see §7).
 
 - **`app/services/analytics/top_content.rb`**
   - Row projections only (`id`, `title`/`name`, `published_at`/`created_at`, `user_id`) — no `body`/`comment` text blobs, no wide-record AR objects.
+  - `include_zero_views` is cast as a real boolean, so `"false"` excludes zero-view items (previously every non-blank value meant "include").
   - One batched author query (`User.where(id: …).includes(:account)`) instead of one per row.
   - One grouped query per metric across all three content types (branches OR'ed, each semi-joining its role-scoped id subquery), keyed by `[type, id]` so per-item values are unchanged; dropped the `ids.empty?` probes and the id `pluck`.
   - 28 → **10** SQL statements.
@@ -83,14 +85,15 @@ Events tab is the only place that can confirm it (see §7).
   simultaneously (own DB connection, own `Scope`), 3 rounds; every round matched the
   sequential baseline.
 - **New specs**
-  - `spec/services/analytics/reporting_services_spec.rb` (13 examples): Summary totals,
+  - `spec/services/analytics/reporting_services_spec.rb` (14 examples): Summary totals,
     rejected / out-of-window / deleted-comment exclusions, 7d token, custom date range,
     zero-denominator flag, per-type unique-viewer semantics, TopContent ranking and
-    per-item metrics, include-zero filtering, deterministic pagination, engagement
-    sorting, reviewer scoping, Timeseries day/week bucketing, and **query budgets**
-    (`<= 10 / <= 12 / <= 4`).
-  - `spec/requests/api/v1/analytics/reports_caching_spec.rb` (5 examples): repeated
-    requests served from cache; cache isolation per user, pagination and period.
+    per-item metrics, include-zero filtering (including the string `"false"` case),
+    deterministic pagination, engagement sorting, reviewer scoping, Timeseries
+    day/week bucketing, and **query budgets** (`<= 10 / <= 12 / <= 4`).
+  - `spec/requests/api/v1/analytics/reports_caching_spec.rb` (6 examples): repeated
+    requests served from cache; cache isolation per user, pagination, zero-view filter
+    and period.
 - **Full backend suite**: 1963 examples, 52 failures — the same 52 pre-existing failures as
   on `HEAD` (mail sender, log model, ingestion timing/ActiveJob, misc), none in the
   analytics reporting code.
