@@ -33,8 +33,10 @@ module Analytics
       wine_ids = @scope.wines.pluck(:id)
       return empty_result if wine_ids.empty?
 
+      # Subquery, not the plucked list: `analytics_events` is the largest table
+      # and the wine set is hundreds of ids long.
       events = Analytics::Event.accepted
-        .where(viewable_type: "Wine", viewable_id: wine_ids)
+        .where(viewable_type: "Wine", viewable_id: @scope.wines.select(:id))
         .in_window(@period.start_at, @period.end_at)
 
       case grouping

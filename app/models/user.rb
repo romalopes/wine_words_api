@@ -131,8 +131,17 @@ class User < ApplicationRecord
   # subscription and are NEVER touched by subscription changes.
   BASE_ROLES = [ "Guest", "Reader" ].freeze
 
+  # Role checks run dozens of times per request (Pundit policies, serializers
+  # and capability predicates such as `wine_manager?` chain several `role?`
+  # calls per row). `roles.exists?` fired a fresh query on EVERY call — an
+  # N+1 that dominated listing/dashboard latency on the shared production
+  # database. `role_names` reads the (association-cached) `roles` set, so the
+  # first check loads it once per user instance and every later check is a
+  # pure in-memory comparison; the mutators below reset the cache so
+  # mid-lifetime role changes stay visible.
   def role?(key)
-    roles.exists?(name: Role.names[key] || key)
+    name = Role.names[key] || key.to_s
+    role_names.include?(name)
   end
 
 
@@ -269,7 +278,11 @@ class User < ApplicationRecord
     role = Role.find_by(name: role_name.to_s)
     return false unless role
 
-    user_roles.find_or_create_by!(role: role)
+    result = user_roles.find_or_create_by!(role: role)
+    # `user_roles` writes do not touch the cached `roles` target, so drop it
+    # to keep subsequent `role?` checks honest.
+    roles.reset
+    result
   end
 
   def remove_role(role_name)
@@ -277,6 +290,7 @@ class User < ApplicationRecord
     return false unless role
 
     user_roles.where(role: role).destroy_all
+    roles.reset
     true
   end
 

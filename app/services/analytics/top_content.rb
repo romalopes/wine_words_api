@@ -69,12 +69,10 @@ module Analytics
       content_items = []
       # Articles
       article_objects = []
-      article_ids = []
       @scope.articles.find_each do |article|
         article_objects << article
-        article_ids << article.id
       end
-      article_metrics = aggregate_content_metrics("Article", article_ids)
+      article_metrics = aggregate_content_metrics("Article", @scope.articles.select(:id))
       article_objects.each do |article|
         metrics = article_metrics[article.id] || zero_metrics
         next if metrics[:views].zero? && !include_zero
@@ -88,12 +86,10 @@ module Analytics
       end
       # Reviews
       review_objects = []
-      review_ids = []
       @scope.reviews.find_each do |review|
         review_objects << review
-        review_ids << review.id
       end
-      review_metrics = aggregate_content_metrics("Review", review_ids)
+      review_metrics = aggregate_content_metrics("Review", @scope.reviews.select(:id))
       review_objects.each do |review|
         metrics = review_metrics[review.id] || zero_metrics
         next if metrics[:views].zero? && !include_zero
@@ -107,12 +103,10 @@ module Analytics
       end
       # Wines
       wine_objects = []
-      wine_ids = []
       @scope.wines.find_each do |wine|
         wine_objects << wine
-        wine_ids << wine.id
       end
-      wine_metrics = aggregate_content_metrics("Wine", wine_ids)
+      wine_metrics = aggregate_content_metrics("Wine", @scope.wines.select(:id))
       wine_objects.each do |wine|
         metrics = wine_metrics[wine.id] || zero_metrics
         next if metrics[:views].zero? && !include_zero
@@ -127,6 +121,9 @@ module Analytics
       content_items
     end
 
+    # `ids` is a relation (`select(:id)`), so the five grouped counts embed it
+    # as an `IN (SELECT id ...)` subquery rather than a dozens/hundreds-long
+    # literal IN list parsed on every count.
     def aggregate_content_metrics(type, ids)
       return {} if ids.empty?
       views = Analytics::Event.accepted.where(viewable_type: type, viewable_id: ids).in_window(@period.start_at, @period.end_at).group(:viewable_id).count
@@ -135,7 +132,9 @@ module Analytics
       comments = Comment.visible.top_level.where(commentable_type: type, commentable_id: ids).where(created_at: @period.start_at...@period.end_at).group(:commentable_id).count
       replies = Comment.visible.where.not(parent_id: nil).where(commentable_type: type, commentable_id: ids).where(created_at: @period.start_at...@period.end_at).group(:commentable_id).count
       map = {}
-      ids.each do |id|
+      # The map keys are plain ids; plucking them here is a single narrow read
+      # and keeps the zero-metrics rows for every authorized item.
+      ids.pluck(:id).each do |id|
         map[id] = { views: views[id] || 0, unique_viewers: unique_viewers[id] || 0, likes: likes[id] || 0, comments: comments[id] || 0, replies: replies[id] || 0, engagement_rate: 0.0 }
       end
       map.each do |id, m|

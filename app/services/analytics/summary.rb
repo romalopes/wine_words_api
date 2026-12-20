@@ -79,13 +79,15 @@ module Analytics
     end
 
     # Helper: build an array of three sub-scopes (Article, Review, Wine) and
-    # sum the results. This avoids complex polymorphic Arel while keeping
-    # queries decoupled and cacheable.
+    # sum the results. Each scope is passed as a relation, not a plucked id
+    # list: the aggregation queries embed it as an `IN (SELECT id ...)`
+    # subquery instead of a hundreds-long literal `IN (...)` that had to be
+    # parsed and planned on every one of the fifteen counts below.
     def sum_across_content_types(query_block)
       [
-        query_block.call("Article", @scope.articles.pluck(:id)),
-        query_block.call("Review",  @scope.reviews.pluck(:id)),
-        query_block.call("Wine",    @scope.wines.pluck(:id))
+        query_block.call("Article", @scope.articles.select(:id)),
+        query_block.call("Review",  @scope.reviews.select(:id)),
+        query_block.call("Wine",    @scope.wines.select(:id))
       ].sum { |r| r[:count] }
     end
 

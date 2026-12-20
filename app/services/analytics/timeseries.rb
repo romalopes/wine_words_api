@@ -44,10 +44,12 @@ module Analytics
         cursor = bucket_end
       end
 
-      # Load all accepted events for authorized content in the period
-      article_ids = @scope.articles.pluck(:id)
-      review_ids  = @scope.reviews.pluck(:id)
-      wine_ids    = @scope.wines.pluck(:id)
+      # Load all accepted events for authorized content in the period. The id
+      # sets stay as relations so each query embeds an `IN (SELECT id ...)`
+      # subquery instead of a hundreds-long literal list.
+      article_ids = @scope.articles.select(:id)
+      review_ids  = @scope.reviews.select(:id)
+      wine_ids    = @scope.wines.select(:id)
 
       events = []
       [ [ "Article", article_ids ], [ "Review", review_ids ], [ "Wine", wine_ids ] ].each do |type, ids|
