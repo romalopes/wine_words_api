@@ -118,9 +118,9 @@ services:
       - key: RAILS_LOG_TO_STDOUT
         value: "true"
       - key: JOB_CONCURRENCY
-        value: "3" # number of Solid Queue worker processes
+        value: "1" # number of Solid Queue worker processes
       - key: RAILS_MAX_THREADS
-        value: "5"
+        value: "3"
     releaseCommand: "bin/rails db:prepare"
     # The worker process is Solid Queue's supervisor. It dispatches jobs
     # from the queue table and runs them. `bin/jobs` is a thin wrapper
