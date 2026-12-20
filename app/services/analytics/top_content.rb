@@ -65,85 +65,117 @@ module Analytics
       }
     end
 
+    # Row projections: only the columns the response returns. Loading full
+    # records pulled every published article's HTML `body` and review's
+    # `comment` — large text blobs this endpoint never returns — into memory
+    # for the whole tables (1000-row batches), which spiked memory badly
+    # enough to OOM the web instance while the dashboard's summary /
+    # timeseries requests ran concurrently.
+    ARTICLE_COLUMNS = %i[id title published_at user_id].freeze
+    REVIEW_COLUMNS  = %i[id title published_at user_id].freeze
+    WINE_COLUMNS    = %i[id name created_at].freeze
+
     def load_all_content(include_zero)
-      content_items = []
-      # Articles
-      article_objects = []
-      @scope.articles.find_each do |article|
-        article_objects << article
-      end
-      article_metrics = aggregate_content_metrics("Article", @scope.articles.select(:id))
-      article_objects.each do |article|
-        metrics = article_metrics[article.id] || zero_metrics
-        next if metrics[:views].zero? && !include_zero
-        content_items << metrics.merge(
-          content_id: article.id,
-          content_type: "article",
-          title: article.title,
-          published_at: article.published_at&.iso8601,
-          author_name: article.user&.display_name,
-        )
-      end
-      # Reviews
-      review_objects = []
-      @scope.reviews.find_each do |review|
-        review_objects << review
-      end
-      review_metrics = aggregate_content_metrics("Review", @scope.reviews.select(:id))
-      review_objects.each do |review|
-        metrics = review_metrics[review.id] || zero_metrics
-        next if metrics[:views].zero? && !include_zero
-        content_items << metrics.merge(
-          content_id: review.id,
-          content_type: "review",
-          title: review.title,
-          published_at: review.published_at&.iso8601,
-          author_name: review.user&.display_name,
-        )
-      end
-      # Wines
-      wine_objects = []
-      @scope.wines.find_each do |wine|
-        wine_objects << wine
-      end
-      wine_metrics = aggregate_content_metrics("Wine", @scope.wines.select(:id))
-      wine_objects.each do |wine|
-        metrics = wine_metrics[wine.id] || zero_metrics
-        next if metrics[:views].zero? && !include_zero
-        content_items << metrics.merge(
-          content_id: wine.id,
-          content_type: "wine",
-          title: wine.name,
-          published_at: wine.created_at&.iso8601,
-          author_name: nil,
-        )
-      end
-      content_items
+      # Narrow projections only: each row holds five tiny columns (no `body`
+      # / `comment` HTML blobs), ordered by id like the previous find_each so
+      # row input order — and therefore tie ordering in sort_content — stays
+      # identical.
+      articles = @scope.articles.select(*ARTICLE_COLUMNS).order(:id).to_a
+      reviews  = @scope.reviews.select(*REVIEW_COLUMNS).order(:id).to_a
+      wines    = @scope.wines.select(*WINE_COLUMNS).order(:id).to_a
+
+      metrics = aggregate_content_metrics
+      authors = author_names(articles.map(&:user_id) + reviews.map(&:user_id))
+
+      build_rows(articles, "Article", "article", metrics, include_zero) { |a| [ a.title, a.published_at&.iso8601, authors[a.user_id] ] } +
+        build_rows(reviews, "Review", "review", metrics, include_zero) { |r| [ r.title, r.published_at&.iso8601, authors[r.user_id] ] } +
+        build_rows(wines, "Wine", "wine", metrics, include_zero) { |w| [ w.name, w.created_at&.iso8601, nil ] }
     end
 
-    # `ids` is a relation (`select(:id)`), so the five grouped counts embed it
-    # as an `IN (SELECT id ...)` subquery rather than a dozens/hundreds-long
-    # literal IN list parsed on every count.
-    def aggregate_content_metrics(type, ids)
+    def build_rows(records, type, content_type, metrics, include_zero)
+      records.filter_map do |record|
+        m = metrics[[ type, record.id ]] || zero_metrics
+        next if m[:views].zero? && !include_zero
+
+        title, published_at, author_name = yield(record)
+        m.merge(
+          content_id: record.id,
+          content_type: content_type,
+          title: title,
+          published_at: published_at,
+          author_name: author_name,
+        )
+      end
+    end
+
+    # One query for the page of authors instead of one `user` load per row.
+    def author_names(user_ids)
+      ids = user_ids.compact.uniq
       return {} if ids.empty?
-      views = Analytics::Event.accepted.where(viewable_type: type, viewable_id: ids).in_window(@period.start_at, @period.end_at).group(:viewable_id).count
-      unique_viewers = Analytics::Event.accepted.where(viewable_type: type, viewable_id: ids).in_window(@period.start_at, @period.end_at).group(:viewable_id).distinct.count(:identity)
-      likes = Like.where(likeable_type: type, likeable_id: ids).where(created_at: @period.start_at...@period.end_at).group(:likeable_id).count
-      comments = Comment.visible.top_level.where(commentable_type: type, commentable_id: ids).where(created_at: @period.start_at...@period.end_at).group(:commentable_id).count
-      replies = Comment.visible.where.not(parent_id: nil).where(commentable_type: type, commentable_id: ids).where(created_at: @period.start_at...@period.end_at).group(:commentable_id).count
-      map = {}
-      # The map keys are plain ids; plucking them here is a single narrow read
-      # and keeps the zero-metrics rows for every authorized item.
-      ids.pluck(:id).each do |id|
-        map[id] = { views: views[id] || 0, unique_viewers: unique_viewers[id] || 0, likes: likes[id] || 0, comments: comments[id] || 0, replies: replies[id] || 0, engagement_rate: 0.0 }
+
+      User.where(id: ids).includes(:account).to_h { |user| [ user.id, user.display_name ] }
+    end
+
+    # All three content types in five grouped queries (one per metric). Each
+    # branch semi-joins the role-scoped id subquery, e.g.
+    #   (viewable_type = 'Article' AND viewable_id IN (SELECT id FROM articles ...))
+    #   OR (viewable_type = 'Review' AND ...)
+    #   OR (viewable_type = 'Wine' AND ...)
+    # The branches are disjoint by content type and the [type, id] group key
+    # keeps every per-item value identical to the previous per-type queries.
+    # There are no `ids.empty?` probes: an empty id subquery matches no rows.
+    def combined_across_content_types(&block)
+      [
+        block.call("Article", @scope.articles.select(:id)),
+        block.call("Review",  @scope.reviews.select(:id)),
+        block.call("Wine",    @scope.wines.select(:id))
+      ].reduce { |combined, relation| combined.or(relation) }
+    end
+
+    def aggregate_content_metrics
+      events = combined_across_content_types do |type, ids|
+        Analytics::Event.accepted
+          .where(viewable_type: type, viewable_id: ids)
+          .in_window(@period.start_at, @period.end_at)
       end
-      map.each do |id, m|
-        v = m[:views]
-        # Compatibility field name: this is engagement actions per 100 views,
-        # not a conventional percentage rate.
-        m[:engagement_rate] = v.positive? ? ((m[:likes] + m[:comments] + m[:replies]).to_f / v * 100).round(2) : 0.0
+      likes = combined_across_content_types do |type, ids|
+        Like.where(likeable_type: type, likeable_id: ids)
+          .where(created_at: @period.start_at...@period.end_at)
       end
-      map
+      comments = combined_across_content_types do |type, ids|
+        Comment.visible.top_level
+          .where(commentable_type: type, commentable_id: ids)
+          .where(created_at: @period.start_at...@period.end_at)
+      end
+      replies = combined_across_content_types do |type, ids|
+        Comment.visible.where.not(parent_id: nil)
+          .where(commentable_type: type, commentable_id: ids)
+          .where(created_at: @period.start_at...@period.end_at)
+      end
+
+      views = events.group(:viewable_type, :viewable_id).count
+      unique_viewers = events.group(:viewable_type, :viewable_id).distinct.count(:identity)
+      like_counts = likes.group(:likeable_type, :likeable_id).count
+      comment_counts = comments.group(:commentable_type, :commentable_id).count
+      reply_counts = replies.group(:commentable_type, :commentable_id).count
+
+      keys = (views.keys + unique_viewers.keys + like_counts.keys + comment_counts.keys + reply_counts.keys).uniq
+      keys.to_h do |key|
+        views_count = views[key] || 0
+        like_count = like_counts[key] || 0
+        comment_count = comment_counts[key] || 0
+        reply_count = reply_counts[key] || 0
+        [ key, {
+          views: views_count,
+          unique_viewers: unique_viewers[key] || 0,
+          likes: like_count,
+          comments: comment_count,
+          replies: reply_count,
+          # Compatibility field name: this is engagement actions per 100 views,
+          # not a conventional percentage rate.
+          engagement_rate: views_count.positive? ? ((like_count + comment_count + reply_count).to_f / views_count * 100).round(2) : 0.0
+        } ]
+      end
     end
 
     def zero_metrics

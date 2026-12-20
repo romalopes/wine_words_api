@@ -53,7 +53,8 @@ module Analytics
 
       events = []
       [ [ "Article", article_ids ], [ "Review", review_ids ], [ "Wine", wine_ids ] ].each do |type, ids|
-        next if ids.empty?
+        # No `ids.empty?` probe: an empty id subquery simply matches no rows,
+        # and the probe cost one extra EXISTS query per content type.
         events += Analytics::Event.accepted
           .where(viewable_type: type, viewable_id: ids)
           .in_window(@period.start_at, @period.end_at)

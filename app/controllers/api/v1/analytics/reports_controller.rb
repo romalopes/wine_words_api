@@ -20,12 +20,24 @@ module Api
         before_action :enforce_email_verification!
         before_action :require_reporting_access!
 
+        # Short-lived caching for the dashboard reports. The dashboard fires
+        # summary + top_content + timeseries together on every filter change;
+        # each report re-runs several aggregate scans, and pagination/sort
+        # switches replay the same summary/timeseries work. A 60-second cache
+        # means identical requests (same user/scope, same resolved period
+        # window, same endpoint-relevant params) reuse the last result. Keys
+        # include the user id — the scope is role-derived — so cached results
+        # never leak between users or roles.
+        REPORT_CACHE_TTL = 60.seconds
+
         # GET /api/v1/analytics/summary
         def summary
           period, period_error = resolve_period
           return render_period_error(period_error) if period_error
 
-          result = ::Analytics::Summary.call(@scope, period, reporting_params)
+          result = cached_report("summary", period) do
+            ::Analytics::Summary.call(@scope, period, reporting_params)
+          end
 
           render json: result
         end
@@ -35,7 +47,9 @@ module Api
           period, period_error = resolve_period
           return render_period_error(period_error) if period_error
 
-          result = ::Analytics::TopContent.call(@scope, period, reporting_params)
+          result = cached_report("top_content", period, top_content_cache_key_parts) do
+            ::Analytics::TopContent.call(@scope, period, reporting_params)
+          end
 
           render json: result
         end
@@ -66,7 +80,9 @@ module Api
           period, period_error = resolve_period
           return render_period_error(period_error) if period_error
 
-          result = ::Analytics::Timeseries.call(@scope, period, reporting_params)
+          result = cached_report("timeseries", period, [ reporting_params[:grouping].to_s ]) do
+            ::Analytics::Timeseries.call(@scope, period, reporting_params)
+          end
 
           render json: result
         end
@@ -88,12 +104,52 @@ module Api
           authorize :analytics, :report?, policy_class: AnalyticsPolicy
         end
 
+        # Cache key: endpoint, user (scope is role-derived), the resolved
+        # period window (start/end), plus whatever endpoint-specific params
+        # change the result. Everything else on the request is irrelevant and
+        # must not fragment the key.
+        def cached_report(kind, period, extra = [])
+          key = [
+            "analytics/v1/#{kind}",
+            current_user.id,
+            @scope.scope_label,
+            period.token,
+            period.start_at&.utc&.iso8601,
+            period.end_at&.utc&.iso8601,
+            *extra
+          ]
+          Rails.cache.fetch(key, expires_in: REPORT_CACHE_TTL) { yield }
+        end
+
+        # Params Analytics::TopContent actually reads. content_type/grouping
+        # are ignored by that service.
+        def top_content_cache_key_parts
+          p = reporting_params
+          [
+            p[:sort].to_s,
+            p[:direction].to_s,
+            p[:page].to_i,
+            p[:per_page].to_i,
+            p[:include_zero_views].present?
+          ]
+        end
+
         def resolve_period
           ::Analytics::Period.resolve(
             params,
             max_range_days: Rails.application.config.analytics[:max_custom_range_days],
-            history_from: ::Analytics::Event.accepted.minimum(:viewed_at)
+            history_from: earliest_accepted_event_at
           )
+        end
+
+        # MIN(viewed_at) over accepted events is a scan repeated on every
+        # analytics request (three times per dashboard load). The earliest
+        # event only ever moves earlier when old events are backfilled, so a
+        # 5-minute cache is safe (skip_nil avoids caching "no events yet").
+        def earliest_accepted_event_at
+          Rails.cache.fetch("analytics/v1/earliest_accepted_viewed_at", expires_in: 5.minutes, skip_nil: true) do
+            ::Analytics::Event.accepted.minimum(:viewed_at)
+          end
         end
 
         def render_period_error(error)

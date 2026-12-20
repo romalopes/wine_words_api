@@ -78,76 +78,72 @@ module Analytics
       @scope.articles.count + @scope.reviews.count + @scope.wines.count
     end
 
-    # Helper: build an array of three sub-scopes (Article, Review, Wine) and
-    # sum the results. Each scope is passed as a relation, not a plucked id
-    # list: the aggregation queries embed it as an `IN (SELECT id ...)`
-    # subquery instead of a hundreds-long literal `IN (...)` that had to be
-    # parsed and planned on every one of the fifteen counts below.
-    def sum_across_content_types(query_block)
+    # Builds ONE relation with the three role-scoped content branches OR'ed
+    # together, so each metric is a single query instead of one per content
+    # type:
+    #   (viewable_type = 'Article' AND viewable_id IN (SELECT id FROM articles ...))
+    #   OR (viewable_type = 'Review' AND viewable_id IN (SELECT id FROM reviews ...))
+    #   OR (viewable_type = 'Wine' AND viewable_id IN (SELECT id FROM wines ...))
+    # The branches are disjoint by content type, so a combined COUNT equals
+    # the previous sum of per-type counts. There are no `ids.empty?` probes:
+    # an empty id subquery simply matches no rows.
+    def combined_across_content_types(&block)
       [
-        query_block.call("Article", @scope.articles.select(:id)),
-        query_block.call("Review",  @scope.reviews.select(:id)),
-        query_block.call("Wine",    @scope.wines.select(:id))
-      ].sum { |r| r[:count] }
+        block.call("Article", @scope.articles.select(:id)),
+        block.call("Review",  @scope.reviews.select(:id)),
+        block.call("Wine",    @scope.wines.select(:id))
+      ].reduce { |combined, relation| combined.or(relation) }
+    end
+
+    def events_in_window
+      combined_across_content_types do |type, ids|
+        Analytics::Event.accepted
+          .where(viewable_type: type, viewable_id: ids)
+          .in_window(@period.start_at, @period.end_at)
+      end
     end
 
     # Views aggregation — total accepted events in window.
     def views_aggregation
-      { count: sum_across_content_types(->(type, ids) {
-        return { count: 0 } if ids.empty?
-        { count: Analytics::Event.accepted
-          .where(viewable_type: type, viewable_id: ids)
-          .in_window(@period.start_at, @period.end_at)
-          .count }
-      }) }
+      { count: events_in_window.count }
     end
 
-    # Unique viewers — distinct identities (account:X + visitor:Y) in window.
+    # Unique viewers — distinct identities (account:X + visitor:Y) in window,
+    # counted per content type and summed (a viewer who saw both an Article
+    # and a Wine counts once for each type — unchanged semantics). The group
+    # by content type keeps that definition while still running one query.
     def unique_viewers_aggregation
-      { count: sum_across_content_types(->(type, ids) {
-        return { count: 0 } if ids.empty?
-        { count: Analytics::Event.accepted
-          .where(viewable_type: type, viewable_id: ids)
-          .in_window(@period.start_at, @period.end_at)
-          .distinct
-          .count(:identity) }
-      }) }
+      { count: events_in_window.group(:viewable_type).distinct.count(:identity).values.sum }
     end
 
     # Likes — count of Like rows on authorized content, created within the window.
     # Note: Like.created_at is used (not analytics_events.viewed_at) because
     # likes are explicit actions with their own timestamp.
     def likes_aggregation
-      { count: sum_across_content_types(->(type, ids) {
-        return { count: 0 } if ids.empty?
-        { count: Like.where(likeable_type: type, likeable_id: ids)
+      { count: combined_across_content_types { |type, ids|
+        Like.where(likeable_type: type, likeable_id: ids)
           .where(created_at: @period.start_at...@period.end_at)
-          .count }
-      }) }
+      }.count }
     end
 
     # Comments — visible (not soft-deleted) top-level comments on authorized content.
     def comments_aggregation
-      { count: sum_across_content_types(->(type, ids) {
-        return { count: 0 } if ids.empty?
-        { count: Comment.visible
+      { count: combined_across_content_types { |type, ids|
+        Comment.visible
           .top_level
           .where(commentable_type: type, commentable_id: ids)
           .where(created_at: @period.start_at...@period.end_at)
-          .count }
-      }) }
+      }.count }
     end
 
     # Replies — visible child comments on authorized content.
     def replies_aggregation
-      { count: sum_across_content_types(->(type, ids) {
-        return { count: 0 } if ids.empty?
-        { count: Comment.visible
+      { count: combined_across_content_types { |type, ids|
+        Comment.visible
           .where.not(parent_id: nil)
           .where(commentable_type: type, commentable_id: ids)
           .where(created_at: @period.start_at...@period.end_at)
-          .count }
-      }) }
+      }.count }
     end
   end
 end

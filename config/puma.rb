@@ -35,7 +35,13 @@ port ENV.fetch("PORT", 3000)
 plugin :tmp_restart
 
 # Run the Solid Queue supervisor inside of Puma for single-server deployments.
-plugin :solid_queue if ENV["SOLID_QUEUE_IN_PUMA"]
+# Rails 8's generator guards this with a bare ENV lookup, but ENV values are
+# strings and only nil/false are falsy in Ruby — SOLID_QUEUE_IN_PUMA="false"
+# (the value the web service sets in render.yaml) is truthy, so the plugin
+# would still load and fork a Solid Queue supervisor into the web process,
+# duplicating the dedicated worker service and spending web memory. Only an
+# explicit "true" should enable in-Puma jobs.
+plugin :solid_queue if ENV["SOLID_QUEUE_IN_PUMA"].to_s.strip.casecmp("true").zero?
 
 # Specify the PID file. Defaults to tmp/pids/server.pid in development.
 # In other environments, only set the PID file if requested.
