@@ -95,7 +95,6 @@ class Api::V1::RegistrationsController < Devise::RegistrationsController
       subscription.record_consent_event('subscribed', 'signup')
     end
   end
-end
 
   def respond_with(current_user, _opts = {})
     if current_user.persisted?

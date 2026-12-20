@@ -1,6 +1,9 @@
 class Api::V1::NewsletterProviderWebhooksController < ApplicationController
+  # No `skip_before_action :verify_authenticity_token` here: ApplicationController
+  # already calls `skip_forgery_protection`, which removes that callback, so
+  # skipping it again raises ArgumentError at boot. Webhook authenticity is
+  # enforced by the HMAC signature check in #create instead.
   skip_before_action :authenticate_user!
-  skip_before_action :verify_authenticity_token
 
   # POST /api/v1/newsletter/provider_webhooks/:provider
   def create
