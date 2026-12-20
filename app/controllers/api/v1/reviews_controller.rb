@@ -259,8 +259,17 @@ class Api::V1::ReviewsController < ApplicationController
     base = Review.where.not(id: @review.id)
     base = base.visible_to(current_user) unless current_user&.wine_manager?
     # `ReviewSerializer` (unlike the list serializer) also renders the tasting
-    # note the footer previews, and reads the vintage/wine/categories.
-    base = base.includes({ user: :account }, :categories, :vintage, images: { file_attachment: :blob })
+    # note the footer previews, and reads the vintage/wine/categories. The
+    # wine and its images are preloaded too: the serializer exposes
+    # `wine_name`/`wine_slug`/`producer_id` and falls back to the wine's
+    # primary image (`wine_image`), which otherwise meant one `Wine Load` per
+    # card plus an `Image Exists?` probe per card (twice before the serializer
+    # memoised it).
+    base = base.includes(
+      { user: :account }, :categories,
+      { vintage: { wine: { images: { file_attachment: :blob } } } },
+      images: { file_attachment: :blob }
+    )
 
     buckets = related_buckets(
       @review, base,

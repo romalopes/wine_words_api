@@ -23,9 +23,9 @@ RSpec.describe "Api::V1::Reviews related", type: :request do
   let(:barossa) { Category.create!(name: "Related Barossa") }
 
   # `days_ago` keeps the expected "newest first" order explicit.
-  def create_review(title, categories: [ burgundy ], status: "published", days_ago: 10)
+  def create_review(title, categories: [ burgundy ], status: "published", days_ago: 10, vintage_record: nil)
     review = Review.create!(
-      vintage: vintage,
+      vintage: vintage_record || vintage,
       user: author,
       title: title,
       comment: "<p>#{title} tasting note.</p>",
@@ -40,6 +40,24 @@ RSpec.describe "Api::V1::Reviews related", type: :request do
 
   def related_ids
     JSON.parse(response.body).map { |r| r["id"] }
+  end
+
+  def collect_sql
+    statements = []
+    callback = lambda do |*args|
+      payload = args.last
+      next if payload[:name] == "SCHEMA" || payload[:cached]
+
+      statements << payload[:sql]
+    end
+    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
+    statements
+  end
+
+  def uploaded_png
+    ActiveStorage::Blob.create_and_upload!(
+      io: StringIO.new("x"), filename: "test.png", content_type: "image/png"
+    )
   end
 
   describe "GET /api/v1/reviews/:id/related" do
@@ -112,6 +130,36 @@ RSpec.describe "Api::V1::Reviews related", type: :request do
         "liked_by_current_user" => false
       )
       expect(row["images"]).to eq([])
+    end
+
+    it "batches the reviewed wine and image loads instead of querying per card" do
+      review = create_review("Current", days_ago: 1)
+      siblings = 5.times.map do |i|
+        sibling_wine = Wine.create!(name: "Sibling Wine #{i}", producer: producer, color: "Red")
+        Image.create!(imageable: sibling_wine, file: uploaded_png, primary: true)
+        sibling_vintage = Vintage.create!(wine: sibling_wine, year: 2019 + i)
+        create_review("Sibling #{i}", days_ago: 2 + i, vintage_record: sibling_vintage)
+      end
+
+      statements = collect_sql { get "/api/v1/reviews/#{review.slug}/related" }
+
+      expect(response).to have_http_status(:ok)
+      expect(related_ids).to match_array(siblings.map(&:id))
+      # The footer card renders the reviewed wine's image as fallback.
+      expect(JSON.parse(response.body).map { |row| row["wine_image"] }.compact.size).to eq(5)
+
+      # One batched wine query covers all five cards; the only single-record
+      # wine lookup is the current review loaded by set_review.
+      wine_loads = statements.grep(/SELECT "wines"\.\* FROM "wines"/)
+      expect(wine_loads.grep(/WHERE "wines"\."id" = \$1/).size).to eq(1)
+      batched_wines = wine_loads.grep(/WHERE "wines"\."id" IN /)
+      expect(batched_wines.size).to eq(1)
+      expect(batched_wines.first.scan(/\$\d+/).size).to eq(5)
+
+      # The serializer's wine-image fallback must not run an EXISTS probe per
+      # card; wine images arrive in a batched preload instead.
+      expect(statements.grep(/SELECT 1 AS one FROM "images"/)).to be_empty
+      expect(statements.size).to be <= 30
     end
     it "caps the list at the requested limit, newest first" do
       review = create_review("Current", days_ago: 1)

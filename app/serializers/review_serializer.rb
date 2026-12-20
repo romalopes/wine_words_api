@@ -27,9 +27,9 @@ class ReviewSerializer
       vintage_id: @review.vintage_id,
       vintage_year: @review.vintage&.year,
       vintage_no_vintage: @review.vintage&.no_vintage,
-      wine_name: @review.vintage&.wine&.name,
-      wine_slug: @review.vintage&.wine&.slug,
-      producer_id: @review.vintage&.wine&.producer_id,
+      wine_name: wine&.name,
+      wine_slug: wine&.slug,
+      producer_id: wine&.producer_id,
       category: @review.categories.map(&:name).join(", ").presence,
       categories: categories,
       category_ids: @review.categories.map(&:id),
@@ -59,16 +59,32 @@ class ReviewSerializer
     @review.categories.map { |c| { id: c.id, name: c.name, slug: c.slug } }
   end
 
+  # The reviewed wine (vintage -> wine). Memoised so the payload's
+  # `wine_name` / `wine_slug` / `producer_id` and the image fallback share one
+  # lookup.
+  def wine
+    return @wine if defined?(@wine)
+
+    @wine = @review.vintage&.wine
+  end
+
   # Primary image of the reviewed wine (vintage -> wine), or nil.
   # Used as fallback when the review itself carries no images.
   # Falls back further to the wine's own `wine_image`/primary chain so the
   # full-size original is used rather than a cropped variant.
+  #
+  # Memoised: `as_json` needs it twice (`primary_image` fallback and
+  # `wine_image`). Without the memo each call runs `wine.images.any?` — an
+  # EXISTS query when the association isn't preloaded — which duplicated a
+  # query per card in the related-reviews footer (visible in production logs).
   def wine_primary_image
-    wine = @review.vintage&.wine
-    return nil unless wine&.images&.any?
+    return @wine_primary_image if defined?(@wine_primary_image)
 
-    images = ordered_images(wine)
-    primary = images.find(&:primary?) || images.first
-    primary&.file&.attached? ? blob_url(primary.file.blob) : nil
+    @wine_primary_image =
+      if wine&.images&.any?
+        images = ordered_images(wine)
+        primary = images.find(&:primary?) || images.first
+        primary&.file&.attached? ? blob_url(primary.file.blob) : nil
+      end
   end
 end
