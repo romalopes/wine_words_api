@@ -8,6 +8,7 @@ RSpec.describe "Api::V1::Users", type: :request do
   let(:admin) do
     User.create!(first_name: "Admin", email: "admin@example.com", password: "password123")
   end
+
   before { admin.roles << Role.find_or_create_by!(name: "Admin") }
 
   describe "GET /api/v1/users" do

@@ -36,7 +36,8 @@ RSpec.describe "Api::V1::UserIdentities", type: :request do
     JSON.parse(response.body)
   end
 
-  let!(:free_plan) do
+  before do
+    # Side-effect setup: user creation assigns the default free plan.
     Subscription.find_by(slug: "free") ||
       Subscription.create!(name: "FREE", slug: "free", yearly_price_cents: 0,
                            monthly_price_cents: 0, currency: "AUD", is_default: true,
@@ -142,6 +143,7 @@ RSpec.describe "Api::V1::UserIdentities", type: :request do
       expect(log.description).to eq("Microsoft identity connected")
       expect(log.attributes.values.compact.map(&:to_s)).not_to include("stub")
     end
+
   describe "DELETE /api/v1/auth/identities/:id" do
     it "requires authentication" do
       identity = user.user_identities.create!(provider: "google", provider_uid: "g-del")

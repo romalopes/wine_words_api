@@ -20,7 +20,6 @@ module Trade
     # Turnstile verification and rate limiting are applied in the controller
     # (see the separate infrastructure plan) BEFORE this service runs.
     class Create
-
       # Params shape (already strong-param-filtered by the controller):
       #   contact_snapshot: { company_name, contact_name, email, phone,
       #                       address, country, website, role, notes }

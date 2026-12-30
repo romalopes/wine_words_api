@@ -8,7 +8,8 @@ require "rails_helper"
 # JWT), and a User created purely through a provider never gains a password it
 # does not have.
 RSpec.describe "Api::V1::Sessions", type: :request do
-  let!(:free_plan) do
+  before do
+    # Side-effect setup: user creation assigns the default free plan.
     Subscription.find_by(slug: "free") ||
       Subscription.create!(name: "FREE", slug: "free", yearly_price_cents: 0,
                            monthly_price_cents: 0, currency: "AUD", is_default: true,

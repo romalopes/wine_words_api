@@ -117,19 +117,20 @@ RSpec.describe "Api::V1::Comments", type: :request do
   end
 
   describe "wines" do
-    include_examples "a commentable endpoint",
+    it_behaves_like "a commentable endpoint",
                      ->(wine) { "/api/v1/wines/#{wine.slug}/comments" }, :wine
   end
 
   describe "reviews" do
-    include_examples "a commentable endpoint",
+    it_behaves_like "a commentable endpoint",
                      ->(review) { "/api/v1/reviews/#{review.slug}/comments" }, :review
   end
 
   describe "articles" do
-    include_examples "a commentable endpoint",
+    it_behaves_like "a commentable endpoint",
                      ->(article) { "/api/v1/articles/#{article.slug}/comments" }, :article
   end
+
   describe "roles" do
     it "lets Reviewer, Editor and Admin comment" do
       [ "Reviewer", "Editor", "Admin" ].each do |role_name|
@@ -194,7 +195,7 @@ RSpec.describe "Api::V1::Comments", type: :request do
       expect(body["commentable_type"]).to eq("Wine")
       expect(body["commentable_id"]).to eq(wine.id)
       # It joined the thread as a sibling of the reply that was clicked.
-      expect(parent.replies.pluck(:id)).to match_array([ reply.id, body["id"] ])
+      expect(parent.replies.pluck(:id)).to contain_exactly(reply.id, body["id"])
       expect(reply.replies).to be_empty
       expect(reply.reload.parent_id).to eq(parent.id)
     end
@@ -215,6 +216,7 @@ RSpec.describe "Api::V1::Comments", type: :request do
       expect(response).to have_http_status(:not_found)
     end
   end
+
   describe "the polymorphic bypass" do
     it "ignores a client-supplied commentable_type and keeps the comment on the URL's resource" do
       sign_in other
@@ -334,6 +336,7 @@ RSpec.describe "Api::V1::Comments", type: :request do
       expect(response).to have_http_status(:not_found)
     end
   end
+
   describe "visibility of drafts" do
     it "returns 404 when commenting on a draft review the user cannot see" do
       draft = Review.create!(vintage: vintage, user: other, title: "Draft #{SecureRandom.hex(3)}",

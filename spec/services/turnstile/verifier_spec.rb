@@ -43,8 +43,7 @@ RSpec.describe Turnstile::Verifier do
 
   it "sends the secret, token and remote IP to Siteverify" do
     client = client_returning({ "success" => true })
-
-    expect(client).to receive(:post) do |uri, params|
+    allow(client).to receive(:post) do |uri, params|
       expect(uri.to_s).to eq(Turnstile::Verifier::DEFAULT_VERIFY_URL)
       expect(params).to eq(
         secret: "secret-key", response: "visitor-token", remoteip: "203.0.113.5"
@@ -53,6 +52,7 @@ RSpec.describe Turnstile::Verifier do
     end
 
     expect(verify(client: client).success?).to be(true)
+    expect(client).to have_received(:post)
   end
 
   it "returns Cloudflare's error codes for an invalid token" do

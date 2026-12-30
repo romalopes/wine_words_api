@@ -20,13 +20,13 @@ module Newsletter
 
       # Map provider event to internal action
       case event[:event_type]&.downcase
-      when 'unsubscribed', 'unsubscribe', 'optout'
+      when "unsubscribed", "unsubscribe", "optout"
         subscription.unsubscribe! unless subscription.unsubscribed? || subscription.suppressed?
-      when 'bounced', 'hard_bounce', 'soft_bounce'
-        subscription.suppress!('bounce') unless subscription.suppressed?
-      when 'complained', 'spam_complaint', 'abuse'
-        subscription.suppress!('complaint') unless subscription.suppressed?
-      when 'subscribed', 'subscribed_confirmed', 'optin'
+      when "bounced", "hard_bounce", "soft_bounce"
+        subscription.suppress!("bounce") unless subscription.suppressed?
+      when "complained", "spam_complaint", "abuse"
+        subscription.suppress!("complaint") unless subscription.suppressed?
+      when "subscribed", "subscribed_confirmed", "optin"
         subscription.confirm!(event[:token]) if subscription.pending? && event[:token].present?
       end
     rescue StandardError => e

@@ -8,7 +8,7 @@ RSpec.describe "Api::V1::ContactMessages", type: :request do
 
   # Seed the roles once, outside the per-example transaction (the trade specs
   # document the deadlock this avoids).
-  before(:all) do
+  before do
     %w[Guest Admin Editor Reviewer Reader].each do |name|
       Role.find_or_create_by!(name: name)
     end

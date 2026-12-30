@@ -9,9 +9,18 @@ RSpec.describe "Analytics report caching", type: :request do
   include Devise::Test::IntegrationHelpers
 
   let(:cache_store) { ActiveSupport::Cache::MemoryStore.new }
+  let(:admin) { create_user("admin", "Admin") }
+  let(:second_admin) { create_user("admin2", "Admin") }
+  let(:article) do
+    Article.create!(title: "Cache Article #{SecureRandom.hex(3)}", user: admin,
+                    status: "published", published_at: Time.current - 2.days)
+  end
 
   before do
     allow(Rails).to receive(:cache).and_return(cache_store)
+Analytics::Event.create!(viewable_type: "Article", viewable_id: article.id,
+                             identity: "visitor:bbbbbbbb-0000-4000-8000-000000000001",
+                             viewed_at: Time.current - 1.day, accepted: true, source: "web")
   end
 
   def create_user(prefix, role)
@@ -22,22 +31,11 @@ RSpec.describe "Analytics report caching", type: :request do
     user
   end
 
-  let(:admin) { create_user("admin", "Admin") }
-  let(:second_admin) { create_user("admin2", "Admin") }
-  let(:article) do
-    Article.create!(title: "Cache Article #{SecureRandom.hex(3)}", user: admin,
-                    status: "published", published_at: Time.current - 2.days)
-  end
 
-  before do
-    Analytics::Event.create!(viewable_type: "Article", viewable_id: article.id,
-                             identity: "visitor:bbbbbbbb-0000-4000-8000-000000000001",
-                             viewed_at: Time.current - 1.day, accepted: true, source: "web")
-  end
 
   it "serves a repeated identical summary request from the cache" do
     sign_in admin
-    expect(Analytics::Summary).to receive(:call).once.and_call_original
+    allow(Analytics::Summary).to receive(:call).and_call_original
 
     get "/api/v1/analytics/summary", params: { period: "30d" }
     expect(response).to have_http_status(:ok)
@@ -46,12 +44,13 @@ RSpec.describe "Analytics report caching", type: :request do
     get "/api/v1/analytics/summary", params: { period: "30d" }
     expect(response).to have_http_status(:ok)
     expect(response.parsed_body).to eq(body)
+    expect(Analytics::Summary).to have_received(:call).once
   end
 
   it "serves repeated top_content and timeseries requests from the cache" do
     sign_in admin
-    expect(Analytics::TopContent).to receive(:call).once.and_call_original
-    expect(Analytics::Timeseries).to receive(:call).once.and_call_original
+    allow(Analytics::TopContent).to receive(:call).and_call_original
+    allow(Analytics::Timeseries).to receive(:call).and_call_original
 
     get "/api/v1/analytics/top_content", params: { period: "30d", sort: "views", direction: "desc", page: 1, per_page: 20, include_zero_views: "true" }
     expect(response).to have_http_status(:ok)
@@ -62,10 +61,12 @@ RSpec.describe "Analytics report caching", type: :request do
     expect(response).to have_http_status(:ok)
     get "/api/v1/analytics/timeseries", params: { period: "30d", grouping: "day" }
     expect(response).to have_http_status(:ok)
+    expect(Analytics::TopContent).to have_received(:call).once
+    expect(Analytics::Timeseries).to have_received(:call).once
   end
 
   it "never shares a cache entry between users" do
-    expect(Analytics::Summary).to receive(:call).twice.and_call_original
+    allow(Analytics::Summary).to receive(:call).and_call_original
 
     sign_in admin
     get "/api/v1/analytics/summary", params: { period: "30d" }
@@ -75,11 +76,12 @@ RSpec.describe "Analytics report caching", type: :request do
     sign_in second_admin
     get "/api/v1/analytics/summary", params: { period: "30d" }
     expect(response).to have_http_status(:ok)
+    expect(Analytics::Summary).to have_received(:call).twice
   end
 
   it "keys top_content on the pagination params" do
     sign_in admin
-    expect(Analytics::TopContent).to receive(:call).twice.and_call_original
+    allow(Analytics::TopContent).to receive(:call).and_call_original
 
     base = { period: "30d", sort: "views", direction: "desc", per_page: 5, include_zero_views: "true" }
 
@@ -93,27 +95,30 @@ RSpec.describe "Analytics report caching", type: :request do
     # Different page → different key → service runs again.
     get "/api/v1/analytics/top_content", params: base.merge(page: 2)
     expect(response).to have_http_status(:ok)
+    expect(Analytics::TopContent).to have_received(:call).twice
   end
 
   it "keys top_content on the zero-view filter" do
     sign_in admin
-    expect(Analytics::TopContent).to receive(:call).twice.and_call_original
+    allow(Analytics::TopContent).to receive(:call).and_call_original
 
     base = { period: "30d", sort: "views", direction: "desc", page: 1, per_page: 20 }
     get "/api/v1/analytics/top_content", params: base.merge(include_zero_views: "true")
     expect(response).to have_http_status(:ok)
     get "/api/v1/analytics/top_content", params: base.merge(include_zero_views: "false")
     expect(response).to have_http_status(:ok)
+    expect(Analytics::TopContent).to have_received(:call).twice
   end
 
   it "keys the reports on the resolved period" do
     sign_in admin
-    expect(Analytics::Summary).to receive(:call).twice.and_call_original
+    allow(Analytics::Summary).to receive(:call).and_call_original
 
     get "/api/v1/analytics/summary", params: { period: "30d" }
     expect(response).to have_http_status(:ok)
 
     get "/api/v1/analytics/summary", params: { period: "7d" }
     expect(response).to have_http_status(:ok)
+    expect(Analytics::Summary).to have_received(:call).twice
   end
 end

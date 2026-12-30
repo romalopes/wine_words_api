@@ -308,4 +308,3 @@ RSpec.describe "Api::V1::WinePackageInvoices", type: :request do
     end
   end
 end
-

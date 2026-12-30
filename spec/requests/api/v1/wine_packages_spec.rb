@@ -126,7 +126,7 @@ RSpec.describe "Api::V1::WinePackages", type: :request do
       expect(JSON.parse(response.body)["errors"]).to be_present
     end
 
-    context "as a Reviewer (not an Admin/Editor)" do
+    context "when signed in as a Reviewer (not an Admin/Editor)" do
       before { sign_in reviewer_user }
 
       it "may record a package and becomes its reviewer" do
@@ -141,7 +141,7 @@ RSpec.describe "Api::V1::WinePackages", type: :request do
       end
     end
 
-    context "as a user holding no content role" do
+    context "when signed in as a user holding no content role" do
       before { sign_in outsider }
 
       it "is forbidden" do

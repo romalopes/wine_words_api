@@ -161,6 +161,7 @@ RSpec.describe "Api::V1::Reviews related", type: :request do
       expect(statements.grep(/SELECT 1 AS one FROM "images"/)).to be_empty
       expect(statements.size).to be <= 30
     end
+
     it "caps the list at the requested limit, newest first" do
       review = create_review("Current", days_ago: 1)
       siblings = 4.times.map { |i| create_review("Sibling #{i}", days_ago: 2 + i) }

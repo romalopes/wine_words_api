@@ -109,6 +109,7 @@ RSpec.describe "Api::V1::ProducerMemberships", type: :request do
       expect(response).to have_http_status(:forbidden)
     end
   end
+
   describe "POST /api/v1/users/:user_id/producer_memberships" do
     let(:payload) do
       { producer_membership: { producer_id: producer.id, membership_type: "manager" } }
@@ -200,6 +201,7 @@ RSpec.describe "Api::V1::ProducerMemberships", type: :request do
       expect(response).to have_http_status(:unauthorized)
     end
   end
+
   describe "PATCH /api/v1/users/:user_id/producer_memberships/:id" do
     it "changes the membership type" do
       membership
@@ -295,6 +297,7 @@ RSpec.describe "Api::V1::ProducerMemberships", type: :request do
       expect(response).to have_http_status(:forbidden)
     end
   end
+
   describe "GET /api/v1/users/:id" do
     it "returns user detail with typed memberships for an admin" do
       membership

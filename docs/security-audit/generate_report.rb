@@ -255,7 +255,7 @@ def strengths(cat: nil)
 end
 
 def sev_counts
-  SEVERITY_ORDER.to_h { |sev| [sev, findings.count { |f| f[:sev] == sev }] }
+  SEVERITY_ORDER.to_h { |sev| [ sev, findings.count { |f| f[:sev] == sev } ] }
 end
 
 def cell(text) = text.to_s.gsub("|", "\\|").gsub("\n", " ")
@@ -263,7 +263,7 @@ def cell(text) = text.to_s.gsub("|", "\\|").gsub("\n", " ")
 def chip(sev) = "#{SEV_EMOJI[sev]} **#{sev}**"
 
 def cat_counts
-  CATEGORIES.keys.to_h { |c| [c, findings(cat: c).size] }
+  CATEGORIES.keys.to_h { |c| [ c, findings(cat: c).size ] }
 end
 
 def mermaid_donut
@@ -405,7 +405,7 @@ def mermaid_bars
     xychart-beta
         title "Findings per category"
         x-axis ["1 Isolation","2 Permissions","3 IDOR","4 Secrets","5 XSS"]
-        y-axis "Count" 0 --> #{[cat_counts.values.max + 1, 3].max}
+        y-axis "Count" 0 --> #{[ cat_counts.values.max + 1, 3 ].max}
         bar [#{CATEGORIES.keys.map { |c| cat_counts[c] }.join(', ')}]
     ```
   MERMAID
@@ -531,4 +531,3 @@ doc = build
 File.write(OUT, doc)
 File.write(ALIAS, doc)
 puts "Wrote #{OUT} and #{ALIAS} (#{findings.size} findings, #{strengths.size} strong points)"
-

@@ -37,7 +37,7 @@ RSpec.describe User, type: :model do
     end
 
     it "persists supplied nested account information atomically" do
-      user = User.create!(email: "nested@example.com", password: "password123",
+      user = described_class.create!(email: "nested@example.com", password: "password123",
                           account_attributes: { first_name: "Renée", last_name: "Smith" })
       expect(user.reload.display_name).to eq("Renée Smith")
       expect(Account.where(user: user).count).to eq(1)
@@ -47,11 +47,11 @@ RSpec.describe User, type: :model do
       expect {
         expect { create_user(first_name: "x" * 81) }.to raise_error(ActiveRecord::RecordInvalid)
       }.not_to change(Account, :count)
-      expect(User.where.missing(:account)).to be_empty
+      expect(described_class.where.missing(:account)).to be_empty
     end
 
     it "creates an account even when validations are bypassed" do
-      user = User.new(email: "no-validation@example.com")
+      user = described_class.new(email: "no-validation@example.com")
       user.save!(validate: false)
       expect(user.account).to be_persisted
     end
@@ -72,7 +72,7 @@ RSpec.describe User, type: :model do
     end
 
     it "allows an unclaimed account without email or password" do
-      user = User.create!(account_status: :unclaimed)
+      user = described_class.create!(account_status: :unclaimed)
 
       expect(user.email).to be_nil
       expect(user.encrypted_password).to be_blank
@@ -82,18 +82,18 @@ RSpec.describe User, type: :model do
 
     it "normalizes and enforces case-insensitive email uniqueness" do
       create_user(email: "person@example.com")
-      duplicate = User.new(email: " PERSON@EXAMPLE.COM ", password: "password123")
+      duplicate = described_class.new(email: " PERSON@EXAMPLE.COM ", password: "password123")
 
       expect(duplicate).not_to be_valid
       expect(duplicate.errors[:email]).to be_present
     end
 
     it "allows multiple unclaimed users with null email addresses" do
-      expect { 2.times { User.create!(account_status: :unclaimed) } }.to change(User, :count).by(2)
+      expect { 2.times { described_class.create!(account_status: :unclaimed) } }.to change(described_class, :count).by(2)
     end
 
     it "does not allow an active account without an email or password" do
-      user = User.new(account_status: :active)
+      user = described_class.new(account_status: :active)
 
       expect(user).not_to be_valid
       expect(user.errors[:email]).to be_present
@@ -216,4 +216,36 @@ RSpec.describe User, type: :model do
       expect(guest.catalogue_manager?).to be false
     end
   end
+
+    describe "apply_subscription! with billing metadata" do
+      let(:user) do
+        u = described_class.create!(first_name: "Bil", email: "bil@example.com", password: "password123")
+        u.roles << Role.find_or_create_by!(name: "Reviewer")
+        u
+      end
+
+      before { load Rails.root.join("db/seeds/subscriptions.rb") }
+
+      it "records billing_provider and provider_subscription_id" do
+        consumer = Subscription.find_by!(slug: "consumer")
+        user.apply_subscription!(
+          consumer,
+          billing_provider: "stripe",
+          provider_subscription_id: "sub_stripe_1"
+        )
+
+        current = user.user_subscriptions.current.first
+        expect(current.billing_provider).to eq("stripe")
+        expect(current.provider_subscription_id).to eq("sub_stripe_1")
+        expect(user.role_names).to include("Reader")
+        expect(user.role_names).to include("Reviewer")
+      end
+
+      it "defaults to manual billing when not provided" do
+        free = Subscription.find_by!(slug: "free")
+        user.apply_subscription!(free)
+        expect(user.user_subscriptions.current.first.billing_provider).to eq("manual")
+        expect(user.user_subscriptions.current.first.provider_subscription_id).to be_nil
+      end
+    end
 end

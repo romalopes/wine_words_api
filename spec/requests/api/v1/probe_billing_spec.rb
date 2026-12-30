@@ -4,7 +4,7 @@ require "devise"
 RSpec.describe "PROBE billing signed-in", type: :request do
   include Devise::Test::IntegrationHelpers
 
-  it "probes the billing endpoint as admin" do
+  it "lets an admin view the billing summary of an editorial-pending package" do
     admin = User.create!(first_name: "ProbeAdmin", email: "probe-admin@example.com", password: "password123")
     admin.roles << Role.find_or_create_by!(name: "Admin")
     pkg = WinePackage.create!(
@@ -15,11 +15,9 @@ RSpec.describe "PROBE billing signed-in", type: :request do
         { proposed_wine_name: "Probe Wine", proposed_vintage_year: 2023, quantity: 2 }
       ]
     )
-    policy = WinePackagePolicy.new(admin, pkg)
-    puts "POLICY view_billing?: #{policy.view_billing?}"
     sign_in admin
     get "/api/v1/wine_packages/#{pkg.id}/billing"
-    puts "BILLING STATUS: #{response.status}"
-    puts "BILLING BODY: #{response.body.first(400)}"
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body).to have_key("payment_state")
   end
 end

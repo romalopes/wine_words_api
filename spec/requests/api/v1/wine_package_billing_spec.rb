@@ -107,6 +107,7 @@ RSpec.describe "Api::V1::WinePackageBilling", type: :request do
 
     context "when authenticated as unrelated user" do
       let(:other_user) { User.create!(first_name: "Other", email: "other@example.com", password: "password123") }
+
       before { sign_in other_user }
 
       it "returns 403" do

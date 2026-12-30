@@ -30,7 +30,7 @@ RSpec.describe "Api::V1::Subscriptions", type: :request do
       body = JSON.parse(response.body)
       expect(body.map { |s| s["name"] }).to contain_exactly("FREE", "Consumer", "Trade", "Distributor", "Retail")
       consumer = body.find { |s| s["name"] == "Consumer" }
-      expect(consumer["popular"]).to eq(true)
+      expect(consumer["popular"]).to be(true)
       expect(consumer).to have_key("features")
       expect(consumer["yearly_price_cents"]).to eq(700)
     end

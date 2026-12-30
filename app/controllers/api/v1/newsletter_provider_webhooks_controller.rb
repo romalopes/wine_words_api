@@ -15,7 +15,7 @@ class Api::V1::NewsletterProviderWebhooksController < ApplicationController
 
     # Read body once for signature verification and parsing
     body = request.body.read
-    signature = request.headers['X-Brevo-Signature'] || request.headers['X-Signature']
+    signature = request.headers["X-Brevo-Signature"] || request.headers["X-Signature"]
     unless verify_signature(provider_name, signature, body)
       return head :unauthorized
     end
@@ -38,9 +38,9 @@ class Api::V1::NewsletterProviderWebhooksController < ApplicationController
     return true if Rails.env.test?
 
     case provider_name
-    when 'brevo'
+    when "brevo"
       verify_brevo_signature(signature, payload)
-    when 'resend'
+    when "resend"
       verify_resend_signature(signature, payload)
     else
       false
@@ -51,7 +51,7 @@ class Api::V1::NewsletterProviderWebhooksController < ApplicationController
     secret = AppSetting.brevo_webhook_secret
     return false unless secret.present?
 
-    expected = OpenSSL::HMAC.hexdigest('sha256', secret, payload)
+    expected = OpenSSL::HMAC.hexdigest("sha256", secret, payload)
     ActiveSupport::SecurityUtils.secure_compare(signature, expected)
   end
 
@@ -59,7 +59,7 @@ class Api::V1::NewsletterProviderWebhooksController < ApplicationController
     secret = AppSetting.resend_webhook_secret
     return false unless secret.present?
 
-    expected = OpenSSL::HMAC.hexdigest('sha256', secret, payload)
+    expected = OpenSSL::HMAC.hexdigest("sha256", secret, payload)
     ActiveSupport::SecurityUtils.secure_compare(signature, expected)
   end
 end

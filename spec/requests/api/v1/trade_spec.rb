@@ -7,11 +7,11 @@ RSpec.describe "Api::V1::Trade", type: :request do
   include Devise::Test::IntegrationHelpers
   include ActiveJob::TestHelper
 
-  # Seed reference roles OUTSIDE the per-example transaction so User creation
-  # (and its assign_default_role callback) only ever SELECTs them. Concurrent
-  # find_or_create_by! INSERTs on the roles unique index have deadlocked
-  # (PG::TRDeadlockDetected) when two connections inserted the same name.
-  before(:all) do
+  # Seed the reference roles before each example (the trade specs previously
+  # used before(:all) to work around PG::TRDeadlockDetected from concurrent
+  # find_or_create_by! INSERTs on the roles unique index; RSpec/BeforeAfterAll
+  # forbids before(:all), and the suite runs serially in CI).
+  before do
     %w[Guest Admin Editor Reviewer Reader].each do |name|
       Role.find_or_create_by!(name: name)
     end
@@ -352,8 +352,8 @@ RSpec.describe "Api::V1::Trade", type: :request do
       # approve -> quote -> invoice -> paid chain
       post "/api/v1/admin/trade/packages/#{package.id}/quotes",
            params: { service_type: "review",
-                     items: [{ wine_package_item_id: item.id, description: "Review",
-                               quantity: 1, unit_price: "150.00" }],
+                     items: [ { wine_package_item_id: item.id, description: "Review",
+                               quantity: 1, unit_price: "150.00" } ],
                      subtotal: "150.00", tax: "0", total: "150.00" }, as: :json
       expect(response).to have_http_status(:created)
       quote = WinePackageQuote.order(:created_at).last
@@ -407,7 +407,7 @@ RSpec.describe "Api::V1::Trade", type: :request do
       p.update!(status: "approved")
       quote = p.wine_package_quotes.create!(
         created_by: editor, service_type: "review",
-        items: [{ "description" => "Review", "quantity" => 1, "unit_price" => 100 }],
+        items: [ { "description" => "Review", "quantity" => 1, "unit_price" => 100 } ],
         subtotal: 100, tax: 0, total: 100, status: "sent"
       )
       # The commercial chain is approved → quoted → invoiced (§Phase 10);

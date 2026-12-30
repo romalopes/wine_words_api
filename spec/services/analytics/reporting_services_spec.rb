@@ -8,7 +8,7 @@ require "rails_helper"
 # columns it returns instead of loading full Article/Review records. These
 # specs pin both the numbers (counting semantics must not change) and query
 # budgets so per-type loops cannot creep back in.
-RSpec.describe "Analytics reporting services" do
+RSpec.describe "Analytics reporting services" do # rubocop:disable RSpec/DescribeClass -- covers multiple analytics service classes
   let(:admin) do
     user = User.create!(first_name: "Analytics Admin",
                         email: "analytics-admin-#{SecureRandom.hex(4)}@example.com",
@@ -156,15 +156,15 @@ RSpec.describe "Analytics reporting services" do
     let(:zero_view_article) do
       Article.create!(title: "Reporting Zero Article", user: admin, status: "published")
     end
+    let(:params) do
+      { sort: "views", direction: "desc", page: 1, per_page: 20, include_zero_views: "true" }
+    end
 
     before do
       seed_activity!
       zero_view_article
     end
 
-    let(:params) do
-      { sort: "views", direction: "desc", page: 1, per_page: 20, include_zero_views: "true" }
-    end
 
     it "ranks content by views and exposes per-item metrics" do
       result = described_class.call(scope, resolve_period({ "period" => "30d" }), params)

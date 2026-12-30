@@ -1,6 +1,50 @@
 # Omakase Ruby styling for Rails
 inherit_gem: { rubocop-rails-omakase: rubocop.yml }
 
+# RSpec cops for the test suite (unified RuboCop plan — issue #206, Wine Words API)
+plugins:
+  - rubocop-rspec
+
+AllCops:
+  # Opt in to new cops explicitly so CI never warns about unconfigured cops
+  NewCops: enable
+  SuggestExtensions: false
+
+# ---------------------------------------------------------------------------
+# Project-specific RSpec exceptions (issue #206, Phase 6 — documented, permanent)
+#
+# The Wine Words API suite is integration-first: request/system specs assert
+# full response shapes and multi-step flows in a single example. Enforcing
+# these stylistic cops would fragment hundreds of existing examples without
+# adding signal, so they are excluded from spec/ (they do not exist outside).
+# ---------------------------------------------------------------------------
+RSpec/MultipleExpectations:
+  Exclude:
+    - "spec/**/*"
+
+RSpec/ExampleLength:
+  Exclude:
+    - "spec/**/*"
+
+# Default Max is 5; complex fixtures legitimately need more memoized helpers.
+RSpec/MultipleMemoizedHelpers:
+  Max: 15
+
+# We explicitly prefer the default described_class usage in specs.
+RSpec/DescribedClass:
+  Enabled: true
+
+# Tie test doubles to real classes — verify on every spec.
+# Excluded files double third-party or framework objects that cannot be
+# verified against local classes: Stripe API objects (shaped across stripe
+# gem versions) and Rails/ActiveStorage module structure stubbed via
+# stub_const in an isolated unit spec.
+RSpec/VerifiedDoubles:
+  Enabled: true
+  Exclude:
+    - "spec/services/billing/providers/stripe_adapter_spec.rb"
+    - "spec/serializers/image_attributes_spec.rb"
+
 # Overwrite or add rules to create your own house style
 #
 # # Use `[a, [b, c]]` not `[ a, [ b, c ] ]`

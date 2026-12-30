@@ -52,10 +52,10 @@ RSpec.describe "Analytics Diagnostics Authorization", type: :request do
   end
 
   describe "GET /api/v1/analytics/diagnostics/accepted" do
-    include_examples "admin-only when enabled", "/api/v1/analytics/diagnostics/accepted"
+    it_behaves_like "admin-only when enabled", "/api/v1/analytics/diagnostics/accepted"
   end
 
   describe "GET /api/v1/analytics/diagnostics/exclusion_reasons" do
-    include_examples "admin-only when enabled", "/api/v1/analytics/diagnostics/exclusion_reasons"
+    it_behaves_like "admin-only when enabled", "/api/v1/analytics/diagnostics/exclusion_reasons"
   end
 end

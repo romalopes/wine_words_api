@@ -13,7 +13,7 @@ class Api::V1::AccountNewsletterSubscriptionsController < ApplicationController
       if subscription
         render json: subscription_json(subscription)
       else
-        render json: { status: 'none', message: 'No newsletter subscription found' }
+        render json: { status: "none", message: "No newsletter subscription found" }
       end
     end
   end
@@ -30,38 +30,38 @@ class Api::V1::AccountNewsletterSubscriptionsController < ApplicationController
 
     if subscription
       case subscription.status
-      when 'subscribed'
+      when "subscribed"
         render json: subscription_json(subscription)
-      when 'pending'
+      when "pending"
         # Resend confirmation
         raw_token = subscription.generate_confirmation_token!
         Newsletter::SendConfirmationJob.perform_later(subscription.id, raw_token)
-        render json: subscription_json(subscription.merge(message: 'Confirmation email resent'))
-      when 'unsubscribed'
+        render json: subscription_json(subscription.merge(message: "Confirmation email resent"))
+      when "unsubscribed"
         # Resubscribe with new confirmation flow
         result = Newsletter::ResubscribeService.call(
           email: current_user.email,
-          source: 'account_settings',
+          source: "account_settings",
           request_metadata: { ip: request.remote_ip, user_agent: request.user_agent }
         )
         if result.success
           subscription = result.subscription
           render json: subscription_json(subscription), status: :ok
         else
-          render json: { status: 'error', message: result.message }, status: :unprocessable_entity
+          render json: { status: "error", message: result.message }, status: :unprocessable_entity
         end
-      when 'suppressed'
-        render json: { status: 'error', message: 'This email is suppressed and cannot be subscribed' }, status: :unprocessable_entity
+      when "suppressed"
+        render json: { status: "error", message: "This email is suppressed and cannot be subscribed" }, status: :unprocessable_entity
       end
     else
       # Create new subscription for authenticated user
       subscription = NewsletterSubscription.create!(
         email: current_user.email,
         user: current_user,
-        source: 'account_settings',
-        status: 'pending'
+        source: "account_settings",
+        status: "pending"
       )
-      subscription.record_consent_event('subscribed', 'account_settings', evidence_metadata: { ip: request.remote_ip, user_agent: request.user_agent })
+      subscription.record_consent_event("subscribed", "account_settings", evidence_metadata: { ip: request.remote_ip, user_agent: request.user_agent })
 
       raw_token = subscription.generate_confirmation_token!
       Newsletter::SendConfirmationJob.perform_later(subscription.id, raw_token)

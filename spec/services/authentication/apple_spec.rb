@@ -76,6 +76,7 @@ RSpec.describe Authentication::Apple, type: :model do
       expect(claims.email).to eq("jane@example.com")
       expect(claims.private_relay_email?).to be false
     end
+
     it "accepts and flags an Apple private relay email" do
       stub_jwks
       claims = described_class.verify(

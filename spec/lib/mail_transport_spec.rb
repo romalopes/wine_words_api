@@ -61,20 +61,20 @@ RSpec.describe MailTransport do
 
   it "warns when multiple API keys are set without an explicit MAIL_TRANSPORT" do
     logger = instance_double(Logger)
-
-    expect(logger).to receive(:warn)
-      .with(/BREVO_API_KEY and RESEND_API_KEY are both set; using brevo/)
+    allow(logger).to receive(:warn)
 
     expect(resolve({ "BREVO_API_KEY" => "a", "RESEND_API_KEY" => "b" }, logger: logger)).to eq("brevo")
+    expect(logger).to have_received(:warn)
+      .with(/BREVO_API_KEY and RESEND_API_KEY are both set; using brevo/)
   end
 
   it "warns when it ignores a MAIL_TRANSPORT value" do
     logger = instance_double(Logger)
-
-    expect(logger).to receive(:warn)
-      .with(/MAIL_TRANSPORT=brevo requires BREVO_API_KEY; using file instead/)
+    allow(logger).to receive(:warn)
 
     expect(resolve({ "MAIL_TRANSPORT" => "brevo" }, logger: logger)).to eq("file")
+    expect(logger).to have_received(:warn)
+      .with(/MAIL_TRANSPORT=brevo requires BREVO_API_KEY; using file instead/)
   end
 
   # --------------------------------------------------------------------------
@@ -140,12 +140,12 @@ RSpec.describe MailTransport do
 
     it "warns when it ignores an override value" do
       logger = instance_double(Logger)
-
-      expect(logger).to receive(:warn)
-        .with(/MAIL_TRANSPORT=brevo requires BREVO_API_KEY; using file instead/)
+      allow(logger).to receive(:warn)
 
       expect(resolve({ "MAIL_TRANSPORT" => "file" }, logger: logger, override: "brevo"))
         .to eq("file")
+      expect(logger).to have_received(:warn)
+        .with(/MAIL_TRANSPORT=brevo requires BREVO_API_KEY; using file instead/)
     end
   end
 end

@@ -46,7 +46,7 @@ RSpec.describe BrevoDelivery do
       plain = Mail.new do
         from "a@example.com"
         to "c@example.com"
-        subject "Hi"
+        subject "Hi" # rubocop:disable RSpec/VariableDefinition, RSpec/VariableName -- Mail gem DSL, not an RSpec subject declaration
         body "hi"
       end
 
@@ -137,7 +137,7 @@ RSpec.describe BrevoDelivery do
     end
 
     it "wraps transport failures (e.g. timeouts) in BrevoDelivery::Error" do
-      allow(delivery).to receive(:post_json).and_raise(Net::OpenTimeout)
+      allow(Net::HTTP).to receive(:start).and_raise(Net::OpenTimeout)
 
       expect { delivery.deliver!(mail) }
         .to raise_error(BrevoDelivery::Error, /Net::OpenTimeout/)

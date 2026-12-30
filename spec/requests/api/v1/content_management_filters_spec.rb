@@ -74,10 +74,10 @@ RSpec.describe "Api::V1 content management filters", type: :request do
   end
 
   describe "reviews" do
-    include_examples "management filters", "/api/v1/reviews", :review
+    it_behaves_like "management filters", "/api/v1/reviews", :review
   end
 
   describe "articles" do
-    include_examples "management filters", "/api/v1/articles", :article
+    it_behaves_like "management filters", "/api/v1/articles", :article
   end
 end

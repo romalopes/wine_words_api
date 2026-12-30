@@ -24,14 +24,16 @@ RSpec.describe "Catalogue web write authorization", type: :request do
   # body never runs, so the params only need the top-level key.
   # NOTE: /test_parameters has no backing model (dead scaffold) — its guard is
   # asserted separately below without a count check.
-  TARGETS = [
-    [ "/wine_profiles",          WineProfile,          { wine_profile: { name: "Audit Profile" } } ],
-    [ "/taste_parameters",       TasteParameter,       { taste_parameter: { slug: "audit", label: "Audit" } } ],
-    [ "/wine_taste_parameters",  WineTasteParameter,   { wine_taste_parameter: { score: 3 } } ]
-  ].freeze
+  let(:targets) do
+    [
+      [ "/wine_profiles",          WineProfile,          { wine_profile: { name: "Audit Profile" } } ],
+      [ "/taste_parameters",       TasteParameter,       { taste_parameter: { slug: "audit", label: "Audit" } } ],
+      [ "/wine_taste_parameters",  WineTasteParameter,   { wine_taste_parameter: { score: 3 } } ]
+    ].freeze
+  end
 
   it "blocks anonymous create on every catalogue web controller" do
-    TARGETS.each do |path, model, params|
+    targets.each do |path, model, params|
       expect { post path, params: params }.not_to change(model, :count)
       expect(response).to have_http_status(:redirect)
     end
@@ -42,7 +44,7 @@ RSpec.describe "Catalogue web write authorization", type: :request do
 
   it "blocks a signed-in non-manager (Reader) on every catalogue web controller" do
     sign_in reader
-    TARGETS.each do |path, model, params|
+    targets.each do |path, model, params|
       expect { post path, params: params }.not_to change(model, :count)
       expect(response).to have_http_status(:redirect)
     end

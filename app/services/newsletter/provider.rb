@@ -7,7 +7,7 @@ module Newsletter
     def provider
       @provider ||= if Rails.env.test?
                       Newsletter::FakeProvider.new
-                    else
+      else
                       provider_name = AppSetting.newsletter_provider&.downcase
                       case provider_name
                       when "brevo"
@@ -18,7 +18,7 @@ module Newsletter
                       else
                         raise ProviderNotConfiguredError, "Unknown newsletter provider: #{provider_name}"
                       end
-                    end
+      end
     end
 
     def configure(&block)

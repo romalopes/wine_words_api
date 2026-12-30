@@ -11,7 +11,7 @@ class Api::V1::InvoicesController < ApplicationController
 
   def index
     invoices = WinePackageInvoice
-                 .includes(wine_package: [:producer, :submitter, :wine_package_items])
+                 .includes(wine_package: [ :producer, :submitter, :wine_package_items ])
                  .where.not(status: :draft)
                  .filter_by(filter_params)
                  .order(created_at: :desc)
@@ -36,7 +36,7 @@ class Api::V1::InvoicesController < ApplicationController
     end
 
     invoices = WinePackageInvoice
-                 .includes(wine_package: [:producer, :submitter, :wine_package_items])
+                 .includes(wine_package: [ :producer, :submitter, :wine_package_items ])
                  .where.not(status: :draft)
                  .filter_by(filter_params)
                  .order(created_at: :desc)

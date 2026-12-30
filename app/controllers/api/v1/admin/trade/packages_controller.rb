@@ -150,7 +150,7 @@ class Api::V1::Admin::Trade::PackagesController < ApplicationController
 
   def set_package
     @package = WinePackage.trade_submissions.find_by(id: params[:id] || params[:package_id])
-    return render json: { error: "not found" }, status: :not_found if @package.nil?
+    render json: { error: "not found" }, status: :not_found if @package.nil?
   end
 
   def limit

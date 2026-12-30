@@ -155,7 +155,7 @@ RSpec.describe "Api::V1::Reviews grouped", type: :request do
       end
     end
 
-    context "payload caching" do
+    context "with payload caching" do
       # The test env cache store is :null_store, which never caches; swap in a
       # MemoryStore so the caching behaviour itself can be asserted (the same
       # approach as categories_counts_spec).

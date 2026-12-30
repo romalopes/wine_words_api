@@ -78,21 +78,21 @@ class Api::V1::RegistrationsController < Devise::RegistrationsController
     if subscription.new_record?
       # Create new subscription with consent
       subscription.assign_attributes(
-        source: 'signup',
-        status: 'pending',
+        source: "signup",
+        status: "pending",
         user: user
       )
       subscription.save!
-      subscription.record_consent_event('subscribed', 'signup')
+      subscription.record_consent_event("subscribed", "signup")
       subscription.generate_confirmation_token!
       Newsletter::SendConfirmationJob.perform_later(subscription.id, subscription.confirmation_token_digest)
     else
       # Link existing subscription to user if safe
-      if subscription.status == 'subscribed' || subscription.status == 'pending'
+      if subscription.status == "subscribed" || subscription.status == "pending"
         subscription.update!(user: user) unless subscription.user_id.present?
       end
       # Record consent event for this signup
-      subscription.record_consent_event('subscribed', 'signup')
+      subscription.record_consent_event("subscribed", "signup")
     end
   end
 

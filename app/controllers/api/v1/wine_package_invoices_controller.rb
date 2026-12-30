@@ -5,7 +5,7 @@
 class Api::V1::WinePackageInvoicesController < ApplicationController
   before_action :authenticate_user!
   before_action :set_package
-  before_action :set_invoice, only: [:mark_paid, :cancel, :generate_pdf, :send_email, :pdf]
+  before_action :set_invoice, only: [ :mark_paid, :cancel, :generate_pdf, :send_email, :pdf ]
   before_action :authorize_billing_manage
 
   # POST /api/v1/wine_packages/:wine_package_id/invoices

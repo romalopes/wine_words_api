@@ -9,7 +9,7 @@
 require "rails_helper"
 
 RSpec.describe TestEmailMailer, type: :mailer do
-  let(:subject) { "Re: the wine tasting notes" }
+  subject(:mail_subject) { "Re: the wine tasting notes" }
 
   let(:recipient) { "jane@doe.com" }
   let(:content) { "Please ignore this e-mail." }
@@ -19,9 +19,9 @@ RSpec.describe TestEmailMailer, type: :mailer do
   # default, so the diagnostics e-mail looks like the application's own inbox.
   it "uses the caller's subject when one is supplied" do
     mail = described_class.test_email(to: recipient, content: content,
-                                      transport: transport, subject: subject)
+                                      transport: transport, subject: mail_subject)
 
-    expect(mail.subject).to eq(subject)
+    expect(mail.subject).to eq(mail_subject)
   end
 
   it "falls back to a generated subject when the caller omits one" do
@@ -33,7 +33,7 @@ RSpec.describe TestEmailMailer, type: :mailer do
 
   it "addresses the caller-supplied recipient, ignoring the test interceptor" do
     mail = described_class.test_email(to: recipient, content: content,
-                                      transport: transport, subject: subject)
+                                      transport: transport, subject: mail_subject)
 
     expect(mail.to).to eq([ recipient ])
     expect(mail.cc).to be_nil
@@ -42,15 +42,15 @@ RSpec.describe TestEmailMailer, type: :mailer do
 
   it "embeds the effective transport name in the body (the caller's subject wins)" do
     mail = described_class.test_email(to: recipient, content: content,
-                                      transport: transport, subject: subject)
+                                      transport: transport, subject: mail_subject)
 
     expect(mail.body.encoded).to include("Transport used: file")
-    expect(mail.subject).to eq(subject)
+    expect(mail.subject).to eq(mail_subject)
   end
 
   it "embeds the recipient and body content in the message text" do
     mail = described_class.test_email(to: recipient, content: content,
-                                      transport: transport, subject: subject)
+                                      transport: transport, subject: mail_subject)
 
     expect(mail.body.encoded).to include("Recipient: \"jane@doe.com\"")
     expect(mail.body.encoded).to include(content)
@@ -59,7 +59,7 @@ RSpec.describe TestEmailMailer, type: :mailer do
   it "does not deliver the email (delivery is caller's responsibility)" do
     expect {
       described_class.test_email(to: recipient, content: content,
-                                 transport: transport, subject: subject)
+                                 transport: transport, subject: mail_subject)
     }.not_to change(ActionMailer::Base.deliveries, :count)
   end
 end

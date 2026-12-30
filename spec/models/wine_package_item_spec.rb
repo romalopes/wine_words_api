@@ -56,7 +56,7 @@ RSpec.describe WinePackageItem, type: :model do
     end
 
     it "requires a package" do
-      item = WinePackageItem.new(vintage: vintage, quantity: 1)
+      item = described_class.new(vintage: vintage, quantity: 1)
 
       expect(item).not_to be_valid
       expect(item.errors[:wine_package]).to be_present
@@ -93,7 +93,7 @@ RSpec.describe WinePackageItem, type: :model do
       build_item(package).save!
       build_item(other_package).save!
 
-      expect(WinePackageItem.where(vintage: vintage).count).to eq(2)
+      expect(described_class.where(vintage: vintage).count).to eq(2)
     end
   end
 
@@ -190,7 +190,7 @@ RSpec.describe WinePackageItem, type: :model do
       requested = build_item(package, review_requested: true).tap(&:save!)
       build_item(package, review_requested: false).save!
 
-      expect(WinePackageItem.with_review_requested).to contain_exactly(requested)
+      expect(described_class.with_review_requested).to contain_exactly(requested)
     end
 
     it "filters to the lines fulfilled by a published review" do
@@ -199,7 +199,7 @@ RSpec.describe WinePackageItem, type: :model do
       build_item(package, review_requested: true,
                  review: draft_review("Phase F scope draft")).save!
 
-      expect(WinePackageItem.reviewed).to contain_exactly(done)
+      expect(described_class.reviewed).to contain_exactly(done)
     end
 
     it "filters to the requested lines that still need a published review" do
@@ -210,7 +210,7 @@ RSpec.describe WinePackageItem, type: :model do
                  review: published_review("Phase F scope published")).save!
       build_item(package, review_requested: false).save!
 
-      expect(WinePackageItem.pending_review).to contain_exactly(no_review, still_draft)
+      expect(described_class.pending_review).to contain_exactly(no_review, still_draft)
     end
   end
 

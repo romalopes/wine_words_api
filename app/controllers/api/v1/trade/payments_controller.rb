@@ -3,7 +3,7 @@
 #   POST /api/v1/trade/invoices/:invoice_id/checkout
 #
 # The owner (or a guest-token holder) opens a Checkout Session; the invoice is
-# marked paid ONLY by the Stripe webhook (Api::V1::WebhooksController -> 
+# marked paid ONLY by the Stripe webhook (Api::V1::WebhooksController ->
 # Trade::Payments::HandleSettled), never by the redirect — the client cannot
 # forge a payment state.
 class Api::V1::Trade::PaymentsController < ApplicationController
@@ -30,7 +30,7 @@ class Api::V1::Trade::PaymentsController < ApplicationController
     @package = @invoice.wine_package
     owner = current_user && @package.submitter_id == current_user.id
     guest = params[:guest_token].present? && @package.guest_token_valid?(params[:guest_token])
-    return render json: { error: "not found" }, status: :not_found unless owner || guest
+    render json: { error: "not found" }, status: :not_found unless owner || guest
   end
 
   def render_trade_error(error)

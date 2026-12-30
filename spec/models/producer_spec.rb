@@ -116,8 +116,8 @@ RSpec.describe Producer, type: :model do
 
       expect { producer.destroy }
         .to change { wine.reload.producer_id }
-        .to(Producer.unknown_producer.id)
-      expect(Producer).not_to exist(producer.id)
+        .to(described_class.unknown_producer.id)
+      expect(described_class).not_to exist(producer.id)
     end
 
     it "still leaves the wines valid (producer never nil)" do
@@ -127,12 +127,12 @@ RSpec.describe Producer, type: :model do
 
       producer.destroy
 
-      expect(wine.reload.producer).to eq(Producer.unknown_producer)
+      expect(wine.reload.producer).to eq(described_class.unknown_producer)
       expect(wine).to be_valid
     end
 
     it "creates the shared Unknown Producer with a valid auto-generated email" do
-      unknown = Producer.unknown_producer
+      unknown = described_class.unknown_producer
       expect(unknown.email).to eq("unknown_producer@winewords.com.au")
       expect(unknown).to be_valid
     end

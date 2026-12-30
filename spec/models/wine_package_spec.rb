@@ -37,7 +37,7 @@ RSpec.describe WinePackage, type: :model do
 
   describe "defaults" do
     it "starts as a draft recorded manually" do
-      package = WinePackage.new(producer: producer)
+      package = described_class.new(producer: producer)
 
       expect(package.status).to eq("draft")
       expect(package.source).to eq("manual")
@@ -750,7 +750,7 @@ RSpec.describe WinePackage, type: :model do
         source: "manual",
         status: "arrived",
         arrived_at: arrival_time,
-        wine_package_items_attributes: [{ vintage_id: vintage.id, quantity: 1 }]
+        wine_package_items_attributes: [ { vintage_id: vintage.id, quantity: 1 } ]
       )
       item = package.wine_package_items.first
 

@@ -375,7 +375,7 @@ class Api::V1::WinePackagesController < ApplicationController
   # is normalised to nil so it never violates the producers FK.
   def update_params
     result = package_params.to_h.symbolize_keys.except(:source)
-    result[:producer_id] = nil if result[:producer_id].in?([0, "0", ""])
+    result[:producer_id] = nil if result[:producer_id].in?([ 0, "0", "" ])
     result
   end
 

@@ -8,7 +8,7 @@ module Newsletter
       return unless subscription
 
       # Mark as pending sync
-      subscription.update!(sync_status: 'pending')
+      subscription.update!(sync_status: "pending")
 
       # Re-read current state before syncing
       subscription.reload
@@ -26,12 +26,12 @@ module Newsletter
 
         # Mark as successfully synced
         subscription.update!(
-          sync_status: 'synced',
+          sync_status: "synced",
           last_synced_at: Time.current
         )
       rescue StandardError => e
         # Mark as failed
-        subscription.update!(sync_status: 'failed')
+        subscription.update!(sync_status: "failed")
         Rails.logger.error("[Newsletter::SyncSubscriptionJob] Failed for subscription #{subscription_id}: #{e.message}")
         raise # Trigger retry
       end

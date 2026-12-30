@@ -3,6 +3,8 @@ require "rails_helper"
 # Unit specs for WinePackages::BillingSummary (IDENTITY_214 Phase 8 — aggregate
 # tests for the multiple-invoice flow).
 RSpec.describe WinePackages::BillingSummary do
+  subject(:summary) { described_class.new(package) }
+
   let(:admin) do
     user = User.create!(first_name: "BSAdmin", email: "bs-admin@example.com", password: "password123")
     user.roles << Role.find_or_create_by!(name: "Admin")
@@ -36,7 +38,6 @@ RSpec.describe WinePackages::BillingSummary do
     )
   end
 
-  subject(:summary) { described_class.new(package) }
 
   describe "#bottles_submitted" do
     it "returns the submitted bottle count from items" do
@@ -228,6 +229,7 @@ RSpec.describe WinePackages::BillingSummary do
       expect(summary.payment_state).to eq(:partially_paid)
     end
 
+    it "is :settled when all invoices are paid" do
       package.wine_package_invoices.create!(
         wine_package_quote: nil,
         invoice_number: WinePackageInvoice.next_number,
@@ -320,4 +322,3 @@ RSpec.describe WinePackages::BillingSummary do
     end
   end
 end
-

@@ -89,7 +89,13 @@ RSpec.describe "Notification preferences and digests", type: :request do
     let(:producer) { Producer.create!(name: "Digest Producer") }
     let(:wine) { Wine.create!(name: "Digest Wine", producer: producer, color: "Red", closure: "Cork", alcohol_percentage: 13.5, volume_ml: 750) }
     let(:vintage) { Vintage.create!(wine: wine, year: 2021) }
-    let!(:review) { Review.create!(vintage: vintage, user: actor, title: "Digest Review", comment: "Note", score: 90, status: "published", source: "manual") }
+
+    # Side-effect setup: the digest assertions assert on "Digest Review 2"
+    # (published through the API), and this pre-existing published review
+    # seeds the followed-wine activity the digest aggregates.
+    before do
+      Review.create!(vintage: vintage, user: actor, title: "Digest Review", comment: "Note", score: 90, status: "published", source: "manual")
+    end
 
     def deliver_to(follow_user, cadence)
       # The actor needs the Reviewer role to publish reviews through the API;
@@ -110,7 +116,7 @@ RSpec.describe "Notification preferences and digests", type: :request do
     it "emails daily-cadence users a grouped digest and stamps rows sent" do
       deliver_to(follower, "daily")
 
-      expect { Notifications::DigestJob.perform_now("daily") }
+      expect { described_class.perform_now("daily") }
         .to change { ActionMailer::Base.deliveries.count }.by(1)
 
       mail = ActionMailer::Base.deliveries.last
@@ -120,7 +126,7 @@ RSpec.describe "Notification preferences and digests", type: :request do
 
       # Idempotent: every follow row is stamped sent; re-running sends nothing.
       expect(follower.notifications.undelivered.count).to eq(0)
-      expect { Notifications::DigestJob.perform_now("daily") }
+      expect { described_class.perform_now("daily") }
         .not_to change { ActionMailer::Base.deliveries.count }
     end
 
@@ -130,13 +136,13 @@ RSpec.describe "Notification preferences and digests", type: :request do
       allow(NotificationPreferencesMailer).to receive(:follow_digest)
         .and_raise(StandardError, "provider unavailable")
 
-      Notifications::DigestJob.perform_now("daily")
+      described_class.perform_now("daily")
 
       expect(Notification.where(id: notifications.map(&:id), failed_at: nil)).to be_empty
       expect(Notification.where(id: notifications.map(&:id)).pluck(:sent_at)).to all(be_nil)
 
       allow(NotificationPreferencesMailer).to receive(:follow_digest).and_call_original
-      Notifications::DigestJob.perform_now("daily")
+      described_class.perform_now("daily")
 
       expect(Notification.where(id: notifications.map(&:id), sent_at: nil)).to be_empty
       expect(Notification.where(id: notifications.map(&:id)).pluck(:failed_at)).to all(be_nil)
@@ -145,10 +151,10 @@ RSpec.describe "Notification preferences and digests", type: :request do
     it "leaves weekly-cadence rows for the weekly run" do
       deliver_to(follower, "weekly")
 
-      expect { Notifications::DigestJob.perform_now("daily") }
+      expect { described_class.perform_now("daily") }
         .not_to change { ActionMailer::Base.deliveries.count }
 
-      expect { Notifications::DigestJob.perform_now("weekly") }
+      expect { described_class.perform_now("weekly") }
         .to change { ActionMailer::Base.deliveries.count }.by(1)
     end
 
@@ -157,17 +163,17 @@ RSpec.describe "Notification preferences and digests", type: :request do
       Notification.create!(recipient: follower, notification_type: "wine_package_deadline",
                            message: "Deadline", wine_package: nil, sent_at: nil)
 
-      Notifications::DigestJob.perform_now("daily")
+      described_class.perform_now("daily")
 
       expect(Notification.find_by(notification_type: "wine_package_deadline").sent_at).to be_nil
     end
 
     it "skips users with no pending follow notifications" do
       deliver_to(follower, "daily")
-      Notifications::DigestJob.perform_now("daily")
+      described_class.perform_now("daily")
       delivered_count = ActionMailer::Base.deliveries.count
 
-      Notifications::DigestJob.perform_now("daily")
+      described_class.perform_now("daily")
 
       expect(ActionMailer::Base.deliveries.count).to eq(delivered_count)
     end

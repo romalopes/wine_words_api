@@ -85,7 +85,7 @@ RSpec.describe "Api::V1::Reviews search and sort", type: :request do
       expect(index_titles(query: "shiraz")).to eq([ "Deep and dark" ])
       expect(index_titles(query: "blefing")).to eq([ "Deep and dark" ])
       # Both wines share the region, so both reviews match at the same weight.
-      expect(index_titles(query: "barossa")).to match_array([ "Deep and dark", "Bright and tight" ])
+      expect(index_titles(query: "barossa")).to contain_exactly("Deep and dark", "Bright and tight")
       expect(index_titles(query: "2021")).to eq([ "Bright and tight" ])
     end
 
@@ -244,7 +244,7 @@ RSpec.describe "Api::V1::Reviews search and sort", type: :request do
       # A garbage value must not filter (nor execute as SQL) — it behaves as if
       # no status was sent, so the manager sees every review.
       expect(index_titles(status: "draft OR 1=1"))
-        .to match_array([ "Published one", "Draft one", "Archived one" ])
+        .to contain_exactly("Published one", "Draft one", "Archived one")
     end
 
     it "still hides another user's drafts from a reader even when status=draft is requested" do
@@ -278,13 +278,13 @@ RSpec.describe "Api::V1::Reviews search and sort", type: :request do
     it "returns only the signed-in user's reviews for the feed" do
       sign_in me
       expect(index_titles(scope: "mine"))
-        .to match_array([ "Mine, published", "Mine, draft" ])
+        .to contain_exactly("Mine, published", "Mine, draft")
     end
 
     it "returns only the signed-in user's reviews for the grouped view, drafts included" do
       sign_in me
       expect(grouped_titles(scope: "mine"))
-        .to match_array([ "Mine, published", "Mine, draft" ])
+        .to contain_exactly("Mine, published", "Mine, draft")
     end
 
     it "combines scope=mine with the status filter" do
@@ -295,7 +295,7 @@ RSpec.describe "Api::V1::Reviews search and sort", type: :request do
     it "ignores scope=mine when nobody is signed in" do
       # No current_user, so the guard skips the filter and the guest only sees
       # published reviews (via visible_to) — never a 500 or a leaked draft.
-      expect(index_titles(scope: "mine")).to match_array([ "Mine, published", "Theirs, published" ])
+      expect(index_titles(scope: "mine")).to contain_exactly("Mine, published", "Theirs, published")
     end
   end
 end

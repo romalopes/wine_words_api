@@ -30,8 +30,8 @@ RSpec.describe WineProfilePolicy, type: :model do
 
     it { expect(policy.index?).to be(true) }
     it { expect(policy.show?).to be(true) }
-    it { expect(policy.create?).to be_falsey }
-    it { expect(policy.update?).to be_falsey }
-    it { expect(policy.destroy?).to be_falsey }
+    it { expect(policy).not_to be_create }
+    it { expect(policy).not_to be_update }
+    it { expect(policy).not_to be_destroy }
   end
 end

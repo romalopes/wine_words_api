@@ -23,7 +23,7 @@ RSpec.describe "POST /api/v1/analytics/views", type: :request do
     }.merge(overrides)
   end
 
-  context "anonymous with X-Visitor-ID" do
+  context "when anonymous with an X-Visitor-ID" do
     let(:headers) { { "X-Visitor-ID" => visitor_id } }
 
     it "returns 202 with accepted true" do
@@ -54,7 +54,7 @@ RSpec.describe "POST /api/v1/analytics/views", type: :request do
     end
   end
 
-  context "anonymous without X-Visitor-ID" do
+  context "when anonymous without an X-Visitor-ID" do
     it "generates a visitor identity and returns 202" do
       perform_enqueued_jobs do
         post "/api/v1/analytics/views", params: valid_payload, as: :json
@@ -64,7 +64,7 @@ RSpec.describe "POST /api/v1/analytics/views", type: :request do
     end
   end
 
-  context "invalid payload" do
+  context "with an invalid payload" do
     it "rejects unknown content_type with 422" do
       post "/api/v1/analytics/views",
            params: valid_payload(content_type: "User"),
@@ -97,8 +97,9 @@ RSpec.describe "POST /api/v1/analytics/views", type: :request do
     end
   end
 
-  context "authenticated" do
+  context "when authenticated" do
     let(:viewer) { create_user("viewer") }
+
     before { sign_in viewer }
 
     it "uses account identity" do
@@ -142,7 +143,7 @@ RSpec.describe "POST /api/v1/analytics/views", type: :request do
     end
   end
 
-  context "invalid JWT" do
+  context "with an invalid JWT" do
     it "returns 401 instead of anonymous fallback" do
       post "/api/v1/analytics/views",
            params: valid_payload,
@@ -151,7 +152,7 @@ RSpec.describe "POST /api/v1/analytics/views", type: :request do
     end
   end
 
-  context "CORS" do
+  context "with a CORS origin header" do
     it "allows the configured frontend origin" do
       post "/api/v1/analytics/views",
            params: valid_payload,

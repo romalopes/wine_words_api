@@ -32,7 +32,7 @@ RSpec.describe TrackingProvider do
     end
 
     it "lists both providers in its registry" do
-      expect(described_class.registry.keys).to match_array([ "manual", "australia_post" ])
+      expect(described_class.registry.keys).to contain_exactly("manual", "australia_post")
     end
   end
 

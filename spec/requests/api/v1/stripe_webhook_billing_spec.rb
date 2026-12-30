@@ -31,16 +31,20 @@ RSpec.describe "Stripe billing lifecycle via webhooks", type: :request do
     )
   end
 
-  before do
-    @original_secret = ENV["STRIPE_WEBHOOK_SECRET"]
+  around do |example|
+    original_secret = ENV["STRIPE_WEBHOOK_SECRET"]
     ENV["STRIPE_WEBHOOK_SECRET"] = secret
+    example.run
+  ensure
+    ENV["STRIPE_WEBHOOK_SECRET"] = original_secret
+  end
+
+  before do
     Billing::Providers::Stripe # autoload + register
     user
     consumer_price
     trade_price
   end
-
-  after { ENV["STRIPE_WEBHOOK_SECRET"] = @original_secret }
 
   # ── Helpers ──────────────────────────────────────────────────────────────
 
@@ -297,8 +301,7 @@ RSpec.describe "Stripe billing lifecycle via webhooks", type: :request do
     it "opens a portal session bound to the user's Stripe customer" do
       # Test env has no BILLING_PROVIDER configured; point the generic billing
       # layer at the real Stripe adapter for this test.
-      allow(Billing).to receive(:configured?).and_return(true)
-      allow(Billing).to receive(:adapter).and_return(Billing::Providers::Stripe.new)
+      allow(Billing).to receive_messages(configured?: true, adapter: Billing::Providers::Stripe.new)
 
       portal_session = Struct.new(:url).new("https://billing.stripe.com/portal_test")
       allow(::Stripe::BillingPortal::Session).to receive(:create).and_return(portal_session)

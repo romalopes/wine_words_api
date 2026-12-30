@@ -14,8 +14,7 @@ RSpec.describe "Email verification flow", type: :request do
   end
 
   def with_verification_required
-    allow(EmailVerification).to receive(:require?).and_return(true)
-    allow(EmailVerification).to receive(:auto_send_on_signup?).and_return(true)
+    allow(EmailVerification).to receive_messages(require?: true, auto_send_on_signup?: true)
     yield
   end
 

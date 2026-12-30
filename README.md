@@ -51,7 +51,7 @@ jobs; see the deployment guide.
 
 ### 1. Install prerequisites
 
-Use Ruby **3.4.2**, Bundler, PostgreSQL with `pg_trgm` support, PostgreSQL development
+Use Ruby **3.4.13**, Bundler, PostgreSQL with `pg_trgm` support, PostgreSQL development
 headers, and libvips for image processing. To run the frontend, also install
 **Node 22.12 or newer within Node 22** and npm. The
 [full setup guide](docs/LOCAL_AND_DEPLOYMENT_SETUP.md#install-prerequisites)
@@ -169,6 +169,39 @@ lsof -i :5173
 `http://localhost:3000/api/v1`, and exercise login, uploads, and password reset
 (check `tmp/mails`). Use `localhost:5173` consistently: the API's CORS allowlist
 does not automatically allow other hostnames or ports.
+
+## Code quality (RuboCop + RSpec)
+
+Ruby style and correctness are enforced with RuboCop (`rubocop-rails-omakase`
+plus `rubocop-rspec`), and behaviour with RSpec. CI runs both on every pull
+request and on `main` (`lint`, `test`, and `scan_ruby` jobs in
+[.github/workflows/ci.yml](.github/workflows/ci.yml)).
+
+```bash
+bundle exec rubocop            # style/quality check (bin/rubocop also works)
+bundle exec rubocop -a         # SAFE autocorrection only — review the diff, then run RSpec
+bundle exec rspec              # full test suite
+bundle exec rubocop && bundle exec rspec   # the complete backend quality suite
+```
+
+Policy and exceptions:
+
+- The goal is **zero offenses**; new violations fail CI.
+- Project-specific exceptions live in [.rubocop.yml](.rubocop.yml), each with a
+  comment explaining why. Current exceptions are limited to rspec-style cops in
+  `spec/` (an integration-first suite) and to Stripe/framework test doubles
+  that cannot be verified against local classes.
+- Inline `# rubocop:disable Cop/Name -- reason` is allowed only with a reason
+  and should stay rare.
+- Do not disable rules merely to make CI pass — fix the code, or document the
+  exception with justification.
+- Never run an unreviewed `rubocop -A` (unsafe autocorrection). `-a` is the
+  safe default; `-A` is acceptable only per reviewed cop.
+- Security scanning is separate from RuboCop: `bin/brakeman --no-pager` and
+  `bin/bundler-audit` run in CI as the `scan_ruby` job.
+
+AI coding agents must follow [AGENTS.md](AGENTS.md), which encodes these rules
+for automated contributors.
 
 ## Deploy and operate
 

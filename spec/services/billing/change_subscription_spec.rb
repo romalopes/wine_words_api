@@ -45,16 +45,20 @@ end
 
 RSpec.describe "Billing::ChangeSubscription" do
   let(:provider) { ChangeProvider.new }
+  let(:consumer) { Subscription.find_by!(slug: "consumer") }
+  let(:trade) { Subscription.find_by!(slug: "trade") }
+  let(:user) do
+    u = User.create!(first_name: "roma", email: "change@example.com", password: "password123")
+    u.billing_customers.create!(provider: "stripe", provider_customer_id: "cus_123")
+    activate(u, consumer, "sub_123")
+  end
 
   before do
     load Rails.root.join("db/seeds/subscriptions.rb")
-    allow(Billing).to receive(:configured?).and_return(true)
-    allow(Billing).to receive(:adapter).and_return(provider)
+    allow(Billing).to receive_messages(configured?: true, adapter: provider)
     Billing::Providers.register(ChangeProvider)
   end
 
-  let(:consumer) { Subscription.find_by!(slug: "consumer") }
-  let(:trade) { Subscription.find_by!(slug: "trade") }
 
   def activate(user, plan, provider_sub_id)
     user.user_subscriptions.current.update_all(status: :cancelled, ended_at: Time.current)
@@ -67,11 +71,6 @@ RSpec.describe "Billing::ChangeSubscription" do
     user.reload
   end
 
-  let(:user) do
-    u = User.create!(first_name: "roma", email: "change@example.com", password: "password123")
-    u.billing_customers.create!(provider: "stripe", provider_customer_id: "cus_123")
-    activate(u, consumer, "sub_123")
-  end
 
   describe ".preview" do
     it "returns an upgrade preview with the prorated amount due" do
@@ -121,11 +120,12 @@ RSpec.describe "Billing::ChangeSubscription" do
 
     it "syncs the local subscription immediately when no hosted invoice URL is returned" do
       # Simulate a provider that processes the charge immediately (no 3DS/SCA).
-      class ImmediateChangeProvider < ChangeProvider
+      immediate_provider_class = Class.new(ChangeProvider) do
         def change_subscription(user:, target_subscription:, mode:)
           super.merge(hosted_invoice_url: nil)
         end
       end
+      stub_const("ImmediateChangeProvider", immediate_provider_class)
 
       immediate_provider = ImmediateChangeProvider.new
       allow(Billing).to receive(:adapter).and_return(immediate_provider)

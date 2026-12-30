@@ -261,7 +261,7 @@ class AppSetting < ApplicationRecord
     valid_currencies = %w[AUD USD EUR GBP NZD CAD CHF JPY]
     raise ArgumentError, "Unsupported currency: #{currency}" unless valid_currencies.include?(currency)
 
-    [amount_bd, currency]
+    [ amount_bd, currency ]
   rescue ArgumentError => e
     raise unless e.message.start_with?("Fee")
     raise
