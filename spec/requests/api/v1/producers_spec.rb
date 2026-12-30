@@ -55,7 +55,7 @@ RSpec.describe "Api::V1::Producers", type: :request do
   end
 
   describe "POST /api/v1/producers" do
-    context "as an Admin" do
+    context "when signed in as an Admin" do
       before { sign_in admin }
 
       it "creates the producer and returns 201" do
@@ -150,7 +150,7 @@ RSpec.describe "Api::V1::Producers", type: :request do
       end
     end
 
-    context "as a Guest" do
+    context "when signed in as a Guest" do
       let(:guest) do
         User.create!(first_name: "Guest", email: "guest@example.com", password: "password123")
       end
@@ -224,13 +224,14 @@ RSpec.describe "Api::V1::Producers", type: :request do
           sql = args.last[:sql]
           wine_queries << sql if sql.match?(/\bFROM\s+"wines"/i)
         end
-        expect(WineSerializer).not_to receive(:new)
+        allow(WineSerializer).to receive(:new).and_call_original
 
         ActiveSupport::Notifications.subscribed(subscriber, "sql.active_record") do
           get "/api/v1/producers", params: query
         end
 
         expect(response).to have_http_status(:ok)
+        expect(WineSerializer).not_to have_received(:new)
         body = JSON.parse(response.body)
         items = query.empty? ? body : body.fetch("items")
         expect(items.find { |item| item["id"] == producer.id }).to include("wines_count" => 3)

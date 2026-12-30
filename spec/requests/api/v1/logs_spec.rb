@@ -17,25 +17,6 @@ RSpec.describe "Api::V1::Logs", type: :request do
     admin.roles << Role.find_or_create_by!(name: "Admin")
   end
 
-  let!(:producer) do
-    Producer.create!(
-      name: "Test Producer",
-      # Country requires a 2-letter ISO code.
-      country: Country.create!(name: "Australia", code: "AU")
-    )
-  end
-
-  # `producer` must be declared first: Wine's belongs_to :producer is required,
-  # and eager `let!` blocks run in definition order.
-  let!(:wine) do
-    Wine.create!(
-      name: "Test Wine",
-      color: "Red",
-      prompt: "x",
-      producer: producer
-    )
-  end
-
   # GET /api/v1/logs — raw log file tail
   describe "GET /api/v1/logs" do
     it "requires authentication" do
@@ -55,7 +36,7 @@ RSpec.describe "Api::V1::Logs", type: :request do
       expect(JSON.parse(response.body)).to eq({ "error" => "Forbidden" })
     end
 
-    context "as an admin" do
+    context "when signed in as an admin" do
       before { sign_in admin }
 
       it "returns a { logs: [...] } envelope" do
@@ -76,7 +57,9 @@ RSpec.describe "Api::V1::Logs", type: :request do
       it "clamps lines <= 0 to 500" do
         # The outer describe takes a string, so `described_class` is nil here —
         # name the controller explicitly.
+        # rubocop:disable RSpec/AnyInstance -- recent_log_lines shells out to `tail`; stubbing it at the controller boundary is the least invasive seam
         allow_any_instance_of(Api::V1::LogsController).to receive(:recent_log_lines).with(500).and_return([ "line1", "line2" ])
+        # rubocop:enable RSpec/AnyInstance
         get "/api/v1/logs", params: { lines: 0 }
         expect(response).to have_http_status(:ok)
         body = JSON.parse(response.body)

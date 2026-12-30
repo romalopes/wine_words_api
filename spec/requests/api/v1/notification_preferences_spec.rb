@@ -89,7 +89,13 @@ RSpec.describe "Notification preferences and digests", type: :request do
     let(:producer) { Producer.create!(name: "Digest Producer") }
     let(:wine) { Wine.create!(name: "Digest Wine", producer: producer, color: "Red", closure: "Cork", alcohol_percentage: 13.5, volume_ml: 750) }
     let(:vintage) { Vintage.create!(wine: wine, year: 2021) }
-    let!(:review) { Review.create!(vintage: vintage, user: actor, title: "Digest Review", comment: "Note", score: 90, status: "published", source: "manual") }
+
+    # Side-effect setup: the digest assertions assert on "Digest Review 2"
+    # (published through the API), and this pre-existing published review
+    # seeds the followed-wine activity the digest aggregates.
+    before do
+      Review.create!(vintage: vintage, user: actor, title: "Digest Review", comment: "Note", score: 90, status: "published", source: "manual")
+    end
 
     def deliver_to(follow_user, cadence)
       # The actor needs the Reviewer role to publish reviews through the API;

@@ -12,11 +12,6 @@ RSpec.describe "Api::V1::TasteParameters", type: :request do
     User.create!(first_name: "Manager", email: "taste-manager@example.com", password: "password123")
   end
 
-  before do
-    wine_manager.roles << Role.find_or_create_by!(name: "Reviewer")
-    sign_in wine_manager
-  end
-
   let!(:acidity) do
     TasteParameter.create!(
       slug: "acidity",
@@ -30,7 +25,8 @@ RSpec.describe "Api::V1::TasteParameters", type: :request do
     )
   end
 
-  let!(:body) do
+  before do
+    # Side-effect setup: the specs assert the full catalogue (acidity + body).
     TasteParameter.create!(
       slug: "body",
       label: "Body",
@@ -41,6 +37,8 @@ RSpec.describe "Api::V1::TasteParameters", type: :request do
       label_5: "Full",
       help: "The weight and richness of the wine on your palate.",
     )
+    wine_manager.roles << Role.find_or_create_by!(name: "Reviewer")
+    sign_in wine_manager
   end
 
   describe "GET /api/v1/taste_parameters" do

@@ -40,7 +40,7 @@ RSpec.describe "Api::V1::Health", type: :request do
     end
 
     it "returns 503 when the database connection fails" do
-      allow_any_instance_of(Api::V1::HealthController).to receive(:database_connected?).and_return(false)
+      allow(ActiveRecord::Base).to receive(:connection_pool).and_raise(ActiveRecord::ConnectionNotEstablished)
       get "/api/v1/health"
       expect(response).to have_http_status(:service_unavailable)
       body = JSON.parse(response.body)
@@ -111,7 +111,7 @@ RSpec.describe "Api::V1::Health", type: :request do
       end
     end
 
-    context "as an admin" do
+    context "when signed in as an admin" do
       before { sign_in admin }
 
       it "returns the detailed payload" do
@@ -200,7 +200,7 @@ RSpec.describe "Api::V1::Health", type: :request do
       end
 
       it "reports an error status when the database is down" do
-        allow_any_instance_of(Api::V1::HealthController).to receive(:database_connected?).and_return(false)
+        allow(ActiveRecord::Base).to receive(:connection_pool).and_raise(ActiveRecord::ConnectionNotEstablished)
         get "/api/v1/health/detailed"
         expect(response).to have_http_status(:service_unavailable)
         body = JSON.parse(response.body)
@@ -213,7 +213,7 @@ RSpec.describe "Api::V1::Health", type: :request do
         # admins can still see server/endpoint info even when the DB is gone.
         # The headline status flips to 503 (DB is the headline check), but the
         # body should still serialize the new sections without 500ing.
-        allow_any_instance_of(Api::V1::HealthController).to receive(:database_connected?).and_return(false)
+        allow(ActiveRecord::Base).to receive(:connection_pool).and_raise(ActiveRecord::ConnectionNotEstablished)
         allow(ActiveRecord::Base).to receive(:connection_db_config).and_raise(StandardError, "boom")
         get "/api/v1/health/detailed"
         expect(response).to have_http_status(:service_unavailable)

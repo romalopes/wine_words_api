@@ -20,15 +20,6 @@ RSpec.describe "Api::V1::Wines", type: :request do
       help: "Weight of the wine.")
   end
 
-  before do
-    wine_manager.roles << Role.find_or_create_by!(name: "Admin")
-WineTasteParameter.create!(wine: wine_one, taste_parameter: taste_acidity, score: 3)
-    WineTasteParameter.create!(wine: wine_one, taste_parameter: taste_body, score: 5)
-    WineTasteParameter.create!(wine: wine_two, taste_parameter: taste_acidity, score: 5)
-    WineTasteParameter.create!(wine: wine_two, taste_parameter: taste_body, score: 1)
-  end
-
-
   let!(:wine_one) do
     Wine.create! slug: "penfolds-bin-389",
       name: "Penfolds Bin 389", color: "Red",
@@ -38,6 +29,14 @@ WineTasteParameter.create!(wine: wine_one, taste_parameter: taste_acidity, score
     Wine.create! slug: "tyrrells-vat-1-semillon",
       name: "Tyrrell's Vat 1 Semillon", color: "White",
       prompt: "Classic Hunter semillon.", producer: producer
+  end
+
+  before do
+    wine_manager.roles << Role.find_or_create_by!(name: "Admin")
+    WineTasteParameter.create!(wine: wine_one, taste_parameter: taste_acidity, score: 3)
+    WineTasteParameter.create!(wine: wine_one, taste_parameter: taste_body, score: 5)
+    WineTasteParameter.create!(wine: wine_two, taste_parameter: taste_acidity, score: 5)
+    WineTasteParameter.create!(wine: wine_two, taste_parameter: taste_body, score: 1)
   end
 
 

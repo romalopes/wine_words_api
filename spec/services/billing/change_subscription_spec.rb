@@ -120,11 +120,12 @@ RSpec.describe "Billing::ChangeSubscription" do
 
     it "syncs the local subscription immediately when no hosted invoice URL is returned" do
       # Simulate a provider that processes the charge immediately (no 3DS/SCA).
-      class ImmediateChangeProvider < ChangeProvider
+      immediate_provider_class = Class.new(ChangeProvider) do
         def change_subscription(user:, target_subscription:, mode:)
           super.merge(hosted_invoice_url: nil)
         end
       end
+      stub_const("ImmediateChangeProvider", immediate_provider_class)
 
       immediate_provider = ImmediateChangeProvider.new
       allow(Billing).to receive(:adapter).and_return(immediate_provider)

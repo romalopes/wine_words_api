@@ -71,7 +71,9 @@ RSpec.describe WinePackages::SendReviewDeadlineNotificationsJob, type: :job do
                                           scheduled_date: Date.current, message: "due")
       allow(WinePackagesMailer).to receive(:review_deadline_notification)
         .and_raise(StandardError, "provider unavailable")
+      # rubocop:disable RSpec/AnyInstance -- stubbing sleep to skip retry backoff; no upstream seam
       allow_any_instance_of(described_class).to receive(:sleep)
+      # rubocop:enable RSpec/AnyInstance
 
       described_class.perform_now(Date.current)
 

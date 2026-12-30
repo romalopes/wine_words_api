@@ -106,19 +106,21 @@ RSpec.describe Authentication::Facebook, type: :model do
     end
 
     it "rejects a blank credential without calling the provider" do
-      expect(Authentication::HttpClient).not_to receive(:get_json)
+      allow(Authentication::HttpClient).to receive(:get_json).and_call_original
       expect { described_class.verify("") }
         .to raise_error(Authentication::Error) { |e| expect(e.code).to eq(:invalid_credential) }
+      expect(Authentication::HttpClient).not_to have_received(:get_json)
     end
 
     it "raises a safe error when the app is not configured" do
       with_env("FACEBOOK_APP_SECRET" => nil) do
-        expect(Authentication::HttpClient).not_to receive(:get_json)
+        allow(Authentication::HttpClient).to receive(:get_json).and_call_original
         expect { described_class.verify("user-access-token") }
           .to raise_error(Authentication::Error) { |e|
             expect(e.code).to eq(:provider_not_configured)
             expect(e.status).to eq(:service_unavailable)
           }
+        expect(Authentication::HttpClient).not_to have_received(:get_json)
       end
     end
 

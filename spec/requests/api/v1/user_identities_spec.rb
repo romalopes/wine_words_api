@@ -36,7 +36,8 @@ RSpec.describe "Api::V1::UserIdentities", type: :request do
     JSON.parse(response.body)
   end
 
-  let!(:free_plan) do
+  before do
+    # Side-effect setup: user creation assigns the default free plan.
     Subscription.find_by(slug: "free") ||
       Subscription.create!(name: "FREE", slug: "free", yearly_price_cents: 0,
                            monthly_price_cents: 0, currency: "AUD", is_default: true,

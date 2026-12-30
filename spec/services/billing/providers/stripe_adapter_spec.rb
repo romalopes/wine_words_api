@@ -12,22 +12,6 @@ RSpec.describe "Billing::Providers::Stripe change/preview", type: :model do
 
   let(:period_end) { 1.year.from_now.change(usec: 0) }
   let(:period_start) { Time.current.change(usec: 0) }
-  # Minimal double of a Stripe::Subscription as returned by retrieve().
-  let(:stripe_subscription) do
-    price = Struct.new(:id).new("price_trade")
-    item = Struct.new(:id, :price, :quantity, :current_period_start, :current_period_end)
-                 .new("si_1", price, 1, period_start.to_i, period_end.to_i)
-    Struct.new(:id, :customer, :status, :items)
-          .new("sub_123", "cus_123", "active", Struct.new(:data).new([ item ]))
-  end
-  # Minimal double of a Stripe::Subscription as returned by retrieve().
-  let(:stripe_subscription) do
-    price = Struct.new(:id).new("price_trade")
-    item = Struct.new(:id, :price, :quantity, :current_period_start, :current_period_end)
-                 .new("si_1", price, 1, period_start.to_i, period_end.to_i)
-    Struct.new(:id, :customer, :status, :items)
-          .new("sub_123", "cus_123", "active", Struct.new(:data).new([ item ]))
-  end
   # The upcoming invoice preview: a single proration line.
   let(:preview_invoice) do
     lines = double("Lines", data: [ proration_line_double(8_500, proration: true) ])
@@ -47,17 +31,6 @@ RSpec.describe "Billing::Providers::Stripe change/preview", type: :model do
     u
   end
 
-  before(:context) do
-    # Force autoload + self-registration of the Stripe provider so model
-    # validation (provider inclusion check) passes when writing billing prices.
-    # Without this, the test database doesn't have Stripe registered and
-    # SubscriptionBillingPrice.create! fails with "Provider is not included
-    # in the list".
-    Billing::Providers::Stripe
-  end
-
-
-
   # Builds an invoice line-item double shaped like the real stripe >= 19 object,
   # where the proration flag lives on the line's parent (parent.subscription_item_details.proration).
   # The top-level `proration` attribute was removed, which is exactly why reading
@@ -70,10 +43,14 @@ RSpec.describe "Billing::Providers::Stripe change/preview", type: :model do
 
 
   before do
+    # Force autoload + self-registration of the Stripe provider so model
+    # validation (provider inclusion check) passes when writing billing prices.
+    # Without this, the test database doesn't have Stripe registered and
+    # SubscriptionBillingPrice.create! fails with "Provider is not included
+    # in the list".
+    Billing::Providers::Stripe
     load Rails.root.join("db/seeds/subscriptions.rb")
     allow(::Stripe::Subscription).to receive(:retrieve).with("sub_123").and_return(stripe_subscription)
-    allow(::Stripe::Invoice).to receive(:create_preview).and_return(preview_invoice)
-allow(::Stripe::Subscription).to receive(:retrieve).with("sub_123").and_return(stripe_subscription)
     allow(::Stripe::Invoice).to receive(:create_preview).and_return(preview_invoice)
   end
 

@@ -106,22 +106,28 @@ RSpec.describe DynamicDelivery do
       env["BREVO_API_KEY"] = "brevo-key"
 
       delivery = instance_double(BrevoDelivery, deliver!: true)
-      expect(BrevoDelivery).to receive(:new).with(
+      allow(BrevoDelivery).to receive(:new).with(
         api_key: "brevo-key", open_timeout: 10, read_timeout: 10
       ).and_return(delivery)
 
       expect(described_class.new.deliver!(mail)).to be(true)
+      expect(BrevoDelivery).to have_received(:new).with(
+        api_key: "brevo-key", open_timeout: 10, read_timeout: 10
+      )
     end
 
     it "dispatches to ResendDelivery with the resolved API key" do
       env["RESEND_API_KEY"] = "resend-key"
 
       delivery = instance_double(ResendDelivery, deliver!: true)
-      expect(ResendDelivery).to receive(:new).with(
+      allow(ResendDelivery).to receive(:new).with(
         api_key: "resend-key", open_timeout: 10, read_timeout: 10
       ).and_return(delivery)
 
       expect(described_class.new.deliver!(mail)).to be(true)
+      expect(ResendDelivery).to have_received(:new).with(
+        api_key: "resend-key", open_timeout: 10, read_timeout: 10
+      )
     end
 
     it "raises a clear error when the forced Brevo transport has no API key" do

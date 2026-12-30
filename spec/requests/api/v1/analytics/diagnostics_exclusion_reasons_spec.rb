@@ -32,7 +32,7 @@ RSpec.describe "GET /api/v1/analytics/diagnostics/exclusion_reasons", type: :req
     )
   end
 
-  context "authorization" do
+  context "when enforcing authorization" do
     it "requires authentication" do
       get "/api/v1/analytics/diagnostics/exclusion_reasons"
       expect(response).to have_http_status(:unauthorized)
@@ -58,7 +58,7 @@ RSpec.describe "GET /api/v1/analytics/diagnostics/exclusion_reasons", type: :req
     end
   end
 
-  context "response structure" do
+  context "with the response structure" do
     before do
       sign_in admin
       create_rejected_event("dedup_window")

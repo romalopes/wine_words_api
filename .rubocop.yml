@@ -35,8 +35,15 @@ RSpec/DescribedClass:
   Enabled: true
 
 # Tie test doubles to real classes — verify on every spec.
+# Excluded files double third-party or framework objects that cannot be
+# verified against local classes: Stripe API objects (shaped across stripe
+# gem versions) and Rails/ActiveStorage module structure stubbed via
+# stub_const in an isolated unit spec.
 RSpec/VerifiedDoubles:
   Enabled: true
+  Exclude:
+    - "spec/services/billing/providers/stripe_adapter_spec.rb"
+    - "spec/serializers/image_attributes_spec.rb"
 
 # Overwrite or add rules to create your own house style
 #

@@ -238,8 +238,9 @@ RSpec.describe NewsletterSubscription, type: :model do
     let!(:subscription) { create_subscription(email: "user@example.com", user: user, status: "subscribed") }
 
     it "detaches user_id on soft delete" do
-      expect(described_class).to receive(:detach_from_user).with(user).and_call_original
+      allow(described_class).to receive(:detach_from_user).and_call_original
       user.soft_delete!
+      expect(described_class).to have_received(:detach_from_user).with(user)
       # Force a fresh database query
       sub = described_class.find(subscription.id)
       expect(sub.user_id).to be_nil

@@ -95,7 +95,7 @@ RSpec.describe Wine, type: :model do
       end
     end
 
-        context "on update" do
+        context "when updating" do
       it "does not regenerate the slug when the name changes" do
         original_slug = wine.slug
         wine.update!(name: "A Completely Different Name")

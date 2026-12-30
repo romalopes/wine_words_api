@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe "current-role Pundit policies" do
+RSpec.describe "current-role Pundit policies" do # rubocop:disable RSpec/DescribeClass -- cross-policy authorization matrix; multiple policy classes under test
   def user_with_role(name, email)
     User.create!(email: email, password: "password123").tap do |user|
       user.roles << Role.find_or_create_by!(name: name)

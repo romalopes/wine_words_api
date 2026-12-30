@@ -3,7 +3,7 @@ require "rails_helper"
 # Specs for the notification-event pipeline services (issue #192):
 # target resolution (Review -> Vintage -> Wine -> Producer inheritance),
 # event publishing idempotency, follower eligibility and delivery dedup.
-RSpec.describe Notifications, type: :service do
+RSpec.describe "Notifications pipeline", type: :service do # rubocop:disable RSpec/DescribeClass -- groups specs for multiple notification pipeline classes
   let(:actor) { User.create!(first_name: "Pipeline Actor", email: "pipeline-actor@example.com", password: "password123") }
   let(:follower) { User.create!(first_name: "Pipeline Follower", email: "pipeline-follower@example.com", password: "password123") }
   let(:other_follower) { User.create!(first_name: "Pipeline Other", email: "pipeline-other@example.com", password: "password123") }

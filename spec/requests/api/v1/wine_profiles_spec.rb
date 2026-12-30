@@ -17,18 +17,6 @@ RSpec.describe "Api::V1::WineProfiles", type: :request do
   let(:taste_acidity) { TasteParameter.create!(slug: "acidity", label: "Acidity", label_1: "Low", label_2: "Medium (-)", label_3: "Medium", label_4: "Medium (+)", label_5: "High", help: "Brightness on the palate.") }
   let(:taste_body)    { TasteParameter.create!(slug: "body",    label: "Body",    label_1: "Light", label_2: "Medium (-)", label_3: "Medium", label_4: "Medium (+)", label_5: "Full", help: "Weight of the wine.") }
 
-  before do
-    sign_in wine_manager
-profile_one.profile_grapes << pinot_noir
-    profile_one.profile_regions << [ burgundy, oregon ]
-    profile_two.profile_grapes << chardonnay_grape
-    profile_two.profile_regions << burgundy
-    WineProfileTasteParameter.create!(wine_profile: profile_one, taste_parameter: taste_acidity, score: 4)
-    WineProfileTasteParameter.create!(wine_profile: profile_one, taste_parameter: taste_body,    score: 2)
-    WineProfileTasteParameter.create!(wine_profile: profile_two, taste_parameter: taste_acidity, score: 3)
-    WineProfileTasteParameter.create!(wine_profile: profile_two, taste_parameter: taste_body,    score: 4)
-  end
-
   let!(:pinot_noir) { Grape.create!(name: "Pinot Noir") }
   let!(:chardonnay_grape) { Grape.create!(name: "Chardonnay") }
   let!(:tempranillo_grape) { Grape.create!(name: "Tempranillo") }
@@ -57,6 +45,18 @@ profile_one.profile_grapes << pinot_noir
       notes: [ '["apple", "citrus"]' ],
       serving: "Pairs with creamy pasta.",
     )
+  end
+
+  before do
+    sign_in wine_manager
+    profile_one.profile_grapes << pinot_noir
+    profile_one.profile_regions << [ burgundy, oregon ]
+    profile_two.profile_grapes << chardonnay_grape
+    profile_two.profile_regions << burgundy
+    WineProfileTasteParameter.create!(wine_profile: profile_one, taste_parameter: taste_acidity, score: 4)
+    WineProfileTasteParameter.create!(wine_profile: profile_one, taste_parameter: taste_body,    score: 2)
+    WineProfileTasteParameter.create!(wine_profile: profile_two, taste_parameter: taste_acidity, score: 3)
+    WineProfileTasteParameter.create!(wine_profile: profile_two, taste_parameter: taste_body,    score: 4)
   end
 
 

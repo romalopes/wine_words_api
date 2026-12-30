@@ -81,7 +81,7 @@ RSpec.describe TasteParameter, type: :model do
       end
     end
 
-    context "on update" do
+    context "when updating" do
       it "does not regenerate the slug when the label changes" do
         tp = described_class.create!(label: "Original", help: "x", **five_labels)
         original_slug = tp.slug

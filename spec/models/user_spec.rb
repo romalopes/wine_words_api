@@ -216,4 +216,36 @@ RSpec.describe User, type: :model do
       expect(guest.catalogue_manager?).to be false
     end
   end
+
+    describe "apply_subscription! with billing metadata" do
+      let(:user) do
+        u = described_class.create!(first_name: "Bil", email: "bil@example.com", password: "password123")
+        u.roles << Role.find_or_create_by!(name: "Reviewer")
+        u
+      end
+
+      before { load Rails.root.join("db/seeds/subscriptions.rb") }
+
+      it "records billing_provider and provider_subscription_id" do
+        consumer = Subscription.find_by!(slug: "consumer")
+        user.apply_subscription!(
+          consumer,
+          billing_provider: "stripe",
+          provider_subscription_id: "sub_stripe_1"
+        )
+
+        current = user.user_subscriptions.current.first
+        expect(current.billing_provider).to eq("stripe")
+        expect(current.provider_subscription_id).to eq("sub_stripe_1")
+        expect(user.role_names).to include("Reader")
+        expect(user.role_names).to include("Reviewer")
+      end
+
+      it "defaults to manual billing when not provided" do
+        free = Subscription.find_by!(slug: "free")
+        user.apply_subscription!(free)
+        expect(user.user_subscriptions.current.first.billing_provider).to eq("manual")
+        expect(user.user_subscriptions.current.first.provider_subscription_id).to be_nil
+      end
+    end
 end

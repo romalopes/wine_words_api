@@ -40,43 +40,48 @@ RSpec.describe ImageAttributes do
 
   it 'uses the public domain without signing and escapes object keys' do
     allow(ENV).to receive(:[]).with('CLOUD_FLARE_R2_PUBLIC_URL').and_return('https://images.example.com/')
-    expect(blob).not_to receive(:url)
+    allow(blob).to receive(:url)
     expect(url).to eq('https://images.example.com/folder/image%20key')
+    expect(blob).not_to have_received(:url)
   end
 
   it 'reuses signed URLs across serializer instances, refreshing before expiry' do
     travel_to(Time.utc(2026, 10, 16))
-    expect(blob).to receive(:url).with(disposition: :inline, expires_in: 300.0).once.and_return('https://storage.example/first')
+    allow(blob).to receive(:url).with(disposition: :inline, expires_in: 300.0)
+      .and_return('https://storage.example/first', 'https://storage.example/second')
     expect(url).to eq('https://storage.example/first')
     travel 239.seconds
     expect(url(serializer_class.new)).to eq('https://storage.example/first')
     travel 2.seconds
-    expect(blob).to receive(:url).with(disposition: :inline, expires_in: 300.0).once.and_return('https://storage.example/second')
     expect(url).to eq('https://storage.example/second')
+    expect(blob).to have_received(:url).with(disposition: :inline, expires_in: 300.0).twice
   end
 
   it 'keeps other storage services on their existing URL path' do
     allow(ENV).to receive(:[]).with('CLOUD_FLARE_R2_PUBLIC_URL').and_return('https://images.example.com')
     allow(blob).to receive(:service_name).and_return('test')
-    expect(blob).to receive(:url).with(disposition: :inline).twice.and_return('/disk/image')
+    allow(blob).to receive(:url).with(disposition: :inline).and_return('/disk/image')
     2.times { expect(url).to eq('https://api.example.com/disk/image') }
+    expect(blob).to have_received(:url).with(disposition: :inline).twice
     expect(current.url_options).to be_nil
   end
 
   it 'falls back to signing for invalid public domain configuration' do
     allow(ENV).to receive(:[]).with('CLOUD_FLARE_R2_PUBLIC_URL').and_return('not a URL')
-    expect(blob).to receive(:url).and_return('https://storage.example/signed')
+    allow(blob).to receive(:url).and_return('https://storage.example/signed')
     expect(url).to eq('https://storage.example/signed')
+    expect(blob).to have_received(:url)
   end
 
   it 'does not cache redirect fallbacks after signing fails' do
     routes = double('routes', rails_blob_url: 'https://api.example/redirect')
     stub_const('Rails', double('Rails', logger: double(warn: nil),
       application: double(routes: double(url_helpers: routes))))
-    expect(blob).to receive(:url).ordered.and_raise(StandardError, 'temporary failure')
+    allow(blob).to receive(:url).and_raise(StandardError, 'temporary failure')
     expect(url).to eq('https://api.example/redirect')
-    expect(blob).to receive(:url).ordered.and_return('https://storage.example/recovered')
+    allow(blob).to receive(:url).and_return('https://storage.example/recovered')
     expect(url).to eq('https://storage.example/recovered')
+    expect(blob).to have_received(:url).twice
     expect(current.url_options).to be_nil
   end
 end

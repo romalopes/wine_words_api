@@ -20,7 +20,8 @@ RSpec.describe "Content status updates", type: :request do
     it "publishes a #{kind} without serializing its associations" do
       record = public_send(kind)
       sign_in admin
-      expect("#{kind.capitalize}Serializer".constantize).not_to receive(:new)
+      serializer_class = "#{kind.capitalize}Serializer".constantize
+      allow(serializer_class).to receive(:new).and_call_original
       queries = []
       callback = ->(*args) { queries << args.last[:sql] }
       ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
@@ -30,6 +31,7 @@ RSpec.describe "Content status updates", type: :request do
       end
       expect(response).to have_http_status(:no_content)
       expect(response.body).to be_empty
+      expect(serializer_class).not_to have_received(:new)
       expect(record.reload.status).to eq("published")
       expect(record.published_at).to eq(Time.iso8601("2026-10-13T00:00:00Z"))
       expect(queries.grep(/to_tsvector/)).to be_empty

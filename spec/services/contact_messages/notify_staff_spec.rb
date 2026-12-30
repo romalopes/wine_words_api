@@ -3,7 +3,7 @@ require "rails_helper"
 # In-app staff notifications for a contact message (IDENTITY_209 Phase 2):
 # active Editors and Admins only, once per message, retry-safe.
 RSpec.describe ContactMessages::NotifyStaff do
-  before(:all) do
+  before do
     %w[Guest Admin Editor Reviewer Reader].each do |name|
       Role.find_or_create_by!(name: name)
     end

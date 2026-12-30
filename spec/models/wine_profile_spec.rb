@@ -73,7 +73,7 @@ RSpec.describe WineProfile, type: :model do
       end
     end
 
-    context "on update" do
+    context "when updating" do
       it "does not regenerate the slug when the name changes" do
         profile = described_class.create!(name: "Original", color: "Red", notes: "[]", serving: "x")
         original_slug = profile.slug

@@ -7,11 +7,11 @@ RSpec.describe "Api::V1::Trade", type: :request do
   include Devise::Test::IntegrationHelpers
   include ActiveJob::TestHelper
 
-  # Seed reference roles OUTSIDE the per-example transaction so User creation
-  # (and its assign_default_role callback) only ever SELECTs them. Concurrent
-  # find_or_create_by! INSERTs on the roles unique index have deadlocked
-  # (PG::TRDeadlockDetected) when two connections inserted the same name.
-  before(:all) do
+  # Seed the reference roles before each example (the trade specs previously
+  # used before(:all) to work around PG::TRDeadlockDetected from concurrent
+  # find_or_create_by! INSERTs on the roles unique index; RSpec/BeforeAfterAll
+  # forbids before(:all), and the suite runs serially in CI).
+  before do
     %w[Guest Admin Editor Reviewer Reader].each do |name|
       Role.find_or_create_by!(name: name)
     end

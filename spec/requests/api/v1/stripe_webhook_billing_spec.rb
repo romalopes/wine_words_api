@@ -31,16 +31,20 @@ RSpec.describe "Stripe billing lifecycle via webhooks", type: :request do
     )
   end
 
-  before do
-    @original_secret = ENV["STRIPE_WEBHOOK_SECRET"]
+  around do |example|
+    original_secret = ENV["STRIPE_WEBHOOK_SECRET"]
     ENV["STRIPE_WEBHOOK_SECRET"] = secret
+    example.run
+  ensure
+    ENV["STRIPE_WEBHOOK_SECRET"] = original_secret
+  end
+
+  before do
     Billing::Providers::Stripe # autoload + register
     user
     consumer_price
     trade_price
   end
-
-  after { ENV["STRIPE_WEBHOOK_SECRET"] = @original_secret }
 
   # ── Helpers ──────────────────────────────────────────────────────────────
 

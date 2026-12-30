@@ -7,7 +7,8 @@ require "devise"
 RSpec.describe "Producer membership authorization", type: :request do
   include Devise::Test::IntegrationHelpers
 
-  let!(:australia) do
+  before do
+    # Side-effect setup: producers default their country from the "AU" row.
     Country.find_by(code: "AU") ||
       Country.create!(name: "Australia", code: "AU", continent: "Oceania", flag_emoji: "🇦🇺")
   end

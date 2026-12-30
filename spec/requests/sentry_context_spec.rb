@@ -49,7 +49,6 @@ RSpec.describe 'Sentry context', type: :request do
       before do
         header = bearer_for(user)
         get '/api/v1/health', headers: { "Authorization" => header }
-        puts "Response status: #{response.status}" if defined?(response)
       end
 
       it 'sets user context in Sentry' do

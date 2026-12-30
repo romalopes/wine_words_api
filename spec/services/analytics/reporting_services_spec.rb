@@ -8,7 +8,7 @@ require "rails_helper"
 # columns it returns instead of loading full Article/Review records. These
 # specs pin both the numbers (counting semantics must not change) and query
 # budgets so per-type loops cannot creep back in.
-RSpec.describe "Analytics reporting services" do
+RSpec.describe "Analytics reporting services" do # rubocop:disable RSpec/DescribeClass -- covers multiple analytics service classes
   let(:admin) do
     user = User.create!(first_name: "Analytics Admin",
                         email: "analytics-admin-#{SecureRandom.hex(4)}@example.com",
