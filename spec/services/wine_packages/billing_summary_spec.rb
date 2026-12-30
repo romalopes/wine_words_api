@@ -228,6 +228,7 @@ RSpec.describe WinePackages::BillingSummary do
       expect(summary.payment_state).to eq(:partially_paid)
     end
 
+    it "is :settled when all invoices are paid" do
       package.wine_package_invoices.create!(
         wine_package_quote: nil,
         invoice_number: WinePackageInvoice.next_number,
