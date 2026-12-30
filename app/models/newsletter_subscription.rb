@@ -4,7 +4,7 @@ class NewsletterSubscription < ApplicationRecord
   SYNC_STATUSES = %w[never_synced synced failed pending].freeze
 
   belongs_to :user, optional: true
-  has_many :consent_events, class_name: 'NewsletterConsentEvent', dependent: :destroy
+  has_many :consent_events, class_name: "NewsletterConsentEvent", dependent: :destroy
 
   before_validation :normalize_email
   validates :email, presence: true, uniqueness: true
@@ -12,16 +12,16 @@ class NewsletterSubscription < ApplicationRecord
   validates :source, inclusion: { in: SOURCES }
   validates :sync_status, inclusion: { in: SYNC_STATUSES }
 
-  scope :eligible_for_campaign, -> { where(status: 'subscribed') }
-  scope :pending_confirmation, -> { where(status: 'pending') }
-  scope :unsubscribed, -> { where(status: 'unsubscribed') }
-  scope :suppressed, -> { where(status: 'suppressed') }
+  scope :eligible_for_campaign, -> { where(status: "subscribed") }
+  scope :pending_confirmation, -> { where(status: "pending") }
+  scope :unsubscribed, -> { where(status: "unsubscribed") }
+  scope :suppressed, -> { where(status: "suppressed") }
   scope :for_user, ->(user) { where(user_id: user.id) }
   scope :for_email, ->(email) { where(email: Newsletter::EmailNormalizer.normalize(email)) }
 
-  scope :needs_sync, -> { where(status: 'subscribed').where(sync_status: ['never_synced', 'failed']) }
-  scope :synced, -> { where(sync_status: 'synced') }
-  scope :sync_failed, -> { where(sync_status: 'failed') }
+  scope :needs_sync, -> { where(status: "subscribed").where(sync_status: [ "never_synced", "failed" ]) }
+  scope :synced, -> { where(sync_status: "synced") }
+  scope :sync_failed, -> { where(sync_status: "failed") }
 
   # Handle user soft deletion - preserve subscription but detach user_id
   def self.detach_from_user(user)
@@ -36,13 +36,13 @@ class NewsletterSubscription < ApplicationRecord
 
     transaction do
       update!(
-        status: 'subscribed',
+        status: "subscribed",
         confirmed_at: Time.current,
         consented_at: Time.current,
         confirmation_token_digest: nil,
         confirmation_sent_at: nil
       )
-      record_consent_event('confirmed', 'confirmation_email')
+      record_consent_event("confirmed", "confirmation_email")
     end
     true
   end
@@ -57,11 +57,11 @@ class NewsletterSubscription < ApplicationRecord
 
     transaction do
       update!(
-        status: 'unsubscribed',
+        status: "unsubscribed",
         unsubscribed_at: Time.current,
         unsubscribe_token_digest: nil
       )
-      record_consent_event('unsubscribed', 'unsubscribe_link')
+      record_consent_event("unsubscribed", "unsubscribe_link")
     end
     true
   end
@@ -72,31 +72,31 @@ class NewsletterSubscription < ApplicationRecord
     raw_token = Newsletter::TokenGenerator.generate_raw_token
     transaction do
       update!(
-        status: 'pending',
+        status: "pending",
         confirmation_token_digest: Newsletter::TokenGenerator.digest_token(raw_token),
         confirmation_sent_at: Time.current,
         consented_at: nil,
         unsubscribed_at: nil
       )
-      record_consent_event('resubscribed', 'account_settings')
+      record_consent_event("resubscribed", "account_settings")
     end
     raw_token
   end
 
-  def suppress!(reason = 'admin_action')
+  def suppress!(reason = "admin_action")
     return false if suppressed?
 
     # Map internal reasons to valid sources
     source_map = {
-      'bounce' => 'provider_webhook',
-      'complaint' => 'provider_webhook',
-      'admin_action' => 'admin_action'
+      "bounce" => "provider_webhook",
+      "complaint" => "provider_webhook",
+      "admin_action" => "admin_action"
     }
     source = source_map[reason] || reason
 
     transaction do
-      update!(status: 'suppressed')
-      record_consent_event('suppressed', source)
+      update!(status: "suppressed")
+      record_consent_event("suppressed", source)
     end
     true
   end
@@ -105,8 +105,8 @@ class NewsletterSubscription < ApplicationRecord
     return false unless suppressed?
 
     transaction do
-      update!(status: 'pending')
-      record_consent_event('admin_action', 'admin_manual', actor: actor)
+      update!(status: "pending")
+      record_consent_event("admin_action", "admin_manual", actor: actor)
     end
     true
   end
@@ -117,19 +117,19 @@ class NewsletterSubscription < ApplicationRecord
   end
 
   def pending?
-    status == 'pending'
+    status == "pending"
   end
 
   def subscribed?
-    status == 'subscribed'
+    status == "subscribed"
   end
 
   def unsubscribed?
-    status == 'unsubscribed'
+    status == "unsubscribed"
   end
 
   def suppressed?
-    status == 'suppressed'
+    status == "suppressed"
   end
 
   def eligible_for_campaign?
@@ -164,7 +164,7 @@ class NewsletterSubscription < ApplicationRecord
     consent_events.create!(
       event_type: event_type,
       source: source,
-      consent_version: 'v1',
+      consent_version: "v1",
       event_timestamp: Time.current,
       evidence_metadata: evidence_metadata.compact,
       actor: actor

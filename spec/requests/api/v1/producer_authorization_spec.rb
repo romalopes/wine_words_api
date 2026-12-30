@@ -116,6 +116,7 @@ RSpec.describe "Producer membership authorization", type: :request do
       expect(producer.reload.logo).not_to be_attached
     end
   end
+
   describe "DELETE /api/v1/producers/:id" do
     it "forbids an owner from deleting their producer" do
       owner = member_with("owner")

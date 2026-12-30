@@ -2,6 +2,10 @@ require "rails_helper"
 
 RSpec.describe "Api::V1::Trade::Pricing", type: :request do
   describe "GET /api/v1/trade/pricing" do
+    after do
+      AppSetting.where(key: %w[wine_review_fee_amount wine_review_fee_currency]).destroy_all
+    end
+
     it "returns the default fee without authentication" do
       get "/api/v1/trade/pricing"
       expect(response).to have_http_status(:ok)
@@ -33,10 +37,6 @@ RSpec.describe "Api::V1::Trade::Pricing", type: :request do
           "unit" => "bottle"
         }
       })
-    end
-
-    after do
-      AppSetting.where(key: %w[wine_review_fee_amount wine_review_fee_currency]).destroy_all
     end
   end
 end

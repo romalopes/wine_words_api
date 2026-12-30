@@ -7,7 +7,7 @@ class NewsletterConfirmationsMailer < ApplicationMailer
 
     mail(
       to: subscription.email,
-      subject: 'Confirm your Wine Words newsletter subscription'
+      subject: "Confirm your Wine Words newsletter subscription"
     )
   end
 

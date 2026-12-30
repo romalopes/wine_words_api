@@ -53,7 +53,7 @@ RSpec.shared_examples "a newsletter provider" do
       expect(caps).to have_key(:supports_webhooks)
       expect(caps).to have_key(:supports_suppression_list)
       expect(caps).to have_key(:supports_tags)
-      expect(caps.values).to all(be_in([true, false]))
+      expect(caps.values).to all(be_in([ true, false ]))
     end
   end
 end

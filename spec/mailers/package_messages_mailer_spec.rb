@@ -50,7 +50,7 @@ RSpec.describe PackageMessagesMailer, type: :mailer do
   it "sends staff a copy that links to the staff page" do
     mail = described_class.new_message(package, editor, submitter_message)
 
-    expect(mail.to).to eq([editor.email])
+    expect(mail.to).to eq([ editor.email ])
     expect(mail.subject).to eq("New message on trade submission ##{package.id}")
     expect(mail.body.encoded).to include("Bodega Ejemplo")
     expect(mail.body.encoded).to include("Hi, any update on my review request?")
@@ -60,7 +60,7 @@ RSpec.describe PackageMessagesMailer, type: :mailer do
   it "sends the submitter a copy that links to their own package" do
     mail = described_class.new_message(package, submitter, editor_message)
 
-    expect(mail.to).to eq([submitter.email])
+    expect(mail.to).to eq([ submitter.email ])
     expect(mail.body.encoded).to include("we are reviewing your Rioja this week")
     expect(mail.body.encoded).to include("/trade/my-packages/#{package.id}")
     expect(mail.body.encoded).not_to include("/admin/trade/packages")
@@ -70,7 +70,7 @@ RSpec.describe PackageMessagesMailer, type: :mailer do
     package.update!(created_by: nil, submitter: nil)
     mail = described_class.new_message_to_contact(package, editor_message)
 
-    expect(mail.to).to eq(["maria@bodega-ejemplo.es"])
+    expect(mail.to).to eq([ "maria@bodega-ejemplo.es" ])
     expect(mail.body.encoded).to include("we are reviewing your Rioja this week")
     expect(mail.body.encoded).to include("Hello Maria Ruiz")
   end

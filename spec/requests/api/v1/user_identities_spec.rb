@@ -142,6 +142,7 @@ RSpec.describe "Api::V1::UserIdentities", type: :request do
       expect(log.description).to eq("Microsoft identity connected")
       expect(log.attributes.values.compact.map(&:to_s)).not_to include("stub")
     end
+
   describe "DELETE /api/v1/auth/identities/:id" do
     it "requires authentication" do
       identity = user.user_identities.create!(provider: "google", provider_uid: "g-del")

@@ -55,10 +55,10 @@ module WinePackages
         # "wine words" wordmark (3:1 banner). Drawn large as the primary
         # branding element; the separate text wordmark is dropped since the
         # logo already contains the name.
-        image logo_path.to_s, width: 150, at: [bounds.left, logo_top]
+        image logo_path.to_s, width: 150, at: [ bounds.left, logo_top ]
 
         # Tagline under the logo
-        bounding_box([bounds.left, logo_top - 58], width: 280, height: 20) do
+        bounding_box([ bounds.left, logo_top - 58 ], width: 280, height: 20) do
           font_size 10
           font "Helvetica", style: :normal
           fill_color "766963"
@@ -67,7 +67,7 @@ module WinePackages
       else
         # Text-only fallback when the logo asset is missing so PDF generation
         # never fails on packaging.
-        bounding_box([bounds.left, logo_top - 10], width: 280, height: 84) do
+        bounding_box([ bounds.left, logo_top - 10 ], width: 280, height: 84) do
           font_size 24
           font "Helvetica", style: :bold
           fill_color "4A1020"
@@ -82,7 +82,7 @@ module WinePackages
 
       # Invoice meta (right-aligned, top of the page) — auto-height box so the
       # label/value pairs can never be clipped.
-      bounding_box([bounds.right - 220, logo_top - 10], width: 220) do
+      bounding_box([ bounds.right - 220, logo_top - 10 ], width: 220) do
         font_size 14
         font "Helvetica", style: :bold
         fill_color "4A1020"
@@ -93,10 +93,10 @@ module WinePackages
         font "Helvetica", style: :normal
         fill_color "241B19"
         meta_items = [
-          ["Invoice #", invoice.invoice_number],
-          ["Date", invoice.issued_at&.strftime("%d %b %Y") || "—"],
-          ["Due Date", invoice.due_at&.strftime("%d %b %Y") || "—"],
-          ["Status", invoice.status.to_s.upcase]
+          [ "Invoice #", invoice.invoice_number ],
+          [ "Date", invoice.issued_at&.strftime("%d %b %Y") || "—" ],
+          [ "Due Date", invoice.due_at&.strftime("%d %b %Y") || "—" ],
+          [ "Status", invoice.status.to_s.upcase ]
         ]
         meta_items.each do |label, value|
           font "Helvetica", style: :bold
@@ -145,15 +145,15 @@ module WinePackages
       font_size 10
       font "Helvetica", style: :bold
       fill_color "FFFFFF"
-      fill_rectangle [bounds.left, cursor], bounds.width, TABLE_HEADER_HEIGHT
+      fill_rectangle [ bounds.left, cursor ], bounds.width, TABLE_HEADER_HEIGHT
       fill_color "4A1020"
 
-      col_widths = [280, 60, 100, 100]
-      headers = ["DESCRIPTION", "QTY", "UNIT PRICE", "TOTAL"]
+      col_widths = [ 280, 60, 100, 100 ]
+      headers = [ "DESCRIPTION", "QTY", "UNIT PRICE", "TOTAL" ]
       x = bounds.left
       font "Helvetica", style: :bold
       headers.each_with_index do |header, i|
-        draw_text header, at: [x + 5, cursor - 7], size: 10
+        draw_text header, at: [ x + 5, cursor - 7 ], size: 10
         x += col_widths[i]
       end
       font "Helvetica"
@@ -174,7 +174,7 @@ module WinePackages
 
       x = bounds.left
       item_data.each_with_index do |val, i|
-        draw_text val, at: [x + 5, cursor - 7], size: 10
+        draw_text val, at: [ x + 5, cursor - 7 ], size: 10
         x += col_widths[i]
       end
 
@@ -186,14 +186,14 @@ module WinePackages
 
 def draw_totals
       # Right-aligned totals box
-      bounding_box([bounds.right - 220, cursor], width: 220) do
+      bounding_box([ bounds.right - 220, cursor ], width: 220) do
         font_size 10
         font "Helvetica", style: :normal
         fill_color "241B19"
 
         totals = [
-          ["Subtotal", format_currency(invoice.subtotal)],
-          ["GST (#{(AppSetting.invoice_gst_rate || 0.10) * 100}.0%)", format_currency(invoice.tax)],
+          [ "Subtotal", format_currency(invoice.subtotal) ],
+          [ "GST (#{(AppSetting.invoice_gst_rate || 0.10) * 100}.0%)", format_currency(invoice.tax) ]
         ]
 
         totals.each do |label, value|

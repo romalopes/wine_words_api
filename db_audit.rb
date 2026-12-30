@@ -118,7 +118,7 @@ module DbAudit
       puts "-" * 40
 
       # Get all columns ending in _id that reference other tables
-      all_tables = ActiveRecord::Base.connection.tables - ["schema_migrations", "ar_internal_metadata"]
+      all_tables = ActiveRecord::Base.connection.tables - [ "schema_migrations", "ar_internal_metadata" ]
       all_tables.reject! { |t| t.start_with?("solid_", "active_storage_") }
 
       missing_fks = []
@@ -191,7 +191,7 @@ module DbAudit
           end
         when ActiveRecord::Validations::UniquenessValidator
           validator.attributes.each do |attr|
-            idx = indexes.find { |i| i.columns == [attr.to_s] && i.unique }
+            idx = indexes.find { |i| i.columns == [ attr.to_s ] && i.unique }
             unless idx
               puts "    MISSING UNIQUE INDEX: #{table}.#{attr} (validated in code, no unique index)"
             end

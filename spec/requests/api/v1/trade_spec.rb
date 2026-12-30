@@ -352,8 +352,8 @@ RSpec.describe "Api::V1::Trade", type: :request do
       # approve -> quote -> invoice -> paid chain
       post "/api/v1/admin/trade/packages/#{package.id}/quotes",
            params: { service_type: "review",
-                     items: [{ wine_package_item_id: item.id, description: "Review",
-                               quantity: 1, unit_price: "150.00" }],
+                     items: [ { wine_package_item_id: item.id, description: "Review",
+                               quantity: 1, unit_price: "150.00" } ],
                      subtotal: "150.00", tax: "0", total: "150.00" }, as: :json
       expect(response).to have_http_status(:created)
       quote = WinePackageQuote.order(:created_at).last
@@ -407,7 +407,7 @@ RSpec.describe "Api::V1::Trade", type: :request do
       p.update!(status: "approved")
       quote = p.wine_package_quotes.create!(
         created_by: editor, service_type: "review",
-        items: [{ "description" => "Review", "quantity" => 1, "unit_price" => 100 }],
+        items: [ { "description" => "Review", "quantity" => 1, "unit_price" => 100 } ],
         subtotal: 100, tax: 0, total: 100, status: "sent"
       )
       # The commercial chain is approved → quoted → invoiced (§Phase 10);

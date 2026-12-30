@@ -156,15 +156,15 @@ RSpec.describe "Analytics reporting services" do
     let(:zero_view_article) do
       Article.create!(title: "Reporting Zero Article", user: admin, status: "published")
     end
+    let(:params) do
+      { sort: "views", direction: "desc", page: 1, per_page: 20, include_zero_views: "true" }
+    end
 
     before do
       seed_activity!
       zero_view_article
     end
 
-    let(:params) do
-      { sort: "views", direction: "desc", page: 1, per_page: 20, include_zero_views: "true" }
-    end
 
     it "ranks content by views and exposes per-item metrics" do
       result = described_class.call(scope, resolve_period({ "period" => "30d" }), params)

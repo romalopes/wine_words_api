@@ -264,7 +264,7 @@ before_save :update_search_vector, unless: :status_only_update?
     # Vintage year and/or price range across the wine's vintages.
     vintage_filters = %i[vintage_year_min vintage_year_max price_min price_max]
     if vintage_filters.any? { |k| f[k].present? }
-      conds = ["vintages.wine_id = reviews.vintage_id"]
+      conds = [ "vintages.wine_id = reviews.vintage_id" ]
       args  = []
       conds << "vintages.year >= ?"         if f[:vintage_year_min].present?
       args  << f[:vintage_year_min]         if f[:vintage_year_min].present?
@@ -333,8 +333,8 @@ before_save :update_search_vector, unless: :status_only_update?
         next unless range.is_a?(Hash) && (range[:min].present? || range[:max].present?)
         next if range[:min].to_i <= 0 && range[:max].to_i >= 10
 
-        conds = ["vintages.wine_id = reviews.vintage_id AND wine_taste_parameters.slug = ?"]
-        args  = [slug]
+        conds = [ "vintages.wine_id = reviews.vintage_id AND wine_taste_parameters.slug = ?" ]
+        args  = [ slug ]
         conds << "wine_taste_parameters.score >= ?" if range[:min].present? && range[:min].to_i > 0
         args  << range[:min].to_i                    if range[:min].present? && range[:min].to_i > 0
         conds << "wine_taste_parameters.score <= ?" if range[:max].present? && range[:max].to_i < 10

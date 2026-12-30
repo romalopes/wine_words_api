@@ -5,8 +5,8 @@
 class Api::V1::WinePackageBillingController < ApplicationController
   before_action :authenticate_user!
   before_action :set_package
-  before_action :authorize_billing_view, only: [:show]
-  before_action :authorize_billing_manage, only: [:update]
+  before_action :authorize_billing_view, only: [ :show ]
+  before_action :authorize_billing_manage, only: [ :update ]
 
   # GET /api/v1/wine_packages/:wine_package_id/billing
   def show

@@ -9,10 +9,10 @@ class Api::V1::Admin::NewsletterController < ApplicationController
       pending_confirmations: NewsletterSubscription.pending_confirmation.count,
       unsubscribed: NewsletterSubscription.unsubscribed.count,
       suppressed: NewsletterSubscription.suppressed.count,
-      never_synced: NewsletterSubscription.where(sync_status: 'never_synced').count,
+      never_synced: NewsletterSubscription.where(sync_status: "never_synced").count,
       synced: NewsletterSubscription.synced.count,
       sync_failed: NewsletterSubscription.sync_failed.count,
-      pending_sync: NewsletterSubscription.where(sync_status: 'pending').count,
+      pending_sync: NewsletterSubscription.where(sync_status: "pending").count,
       last_synced_at: NewsletterSubscription.synced.maximum(:last_synced_at),
       oldest_failed_sync: NewsletterSubscription.sync_failed.minimum(:updated_at)
     }
@@ -68,12 +68,12 @@ class Api::V1::Admin::NewsletterController < ApplicationController
       Newsletter::SyncSubscriptionJob.perform_later(subscription.id)
     end
 
-    render json: { status: 'started', queued: count }
+    render json: { status: "started", queued: count }
   end
 
   # GET /api/v1/admin/newsletter/sync_logs
   def sync_logs
-    logs = NewsletterSubscription.where.not(sync_status: 'never_synced')
+    logs = NewsletterSubscription.where.not(sync_status: "never_synced")
                                  .order(updated_at: :desc)
                                  .limit(100)
 
@@ -85,7 +85,7 @@ class Api::V1::Admin::NewsletterController < ApplicationController
   def authorize_admin_or_editor!
     return if current_user.admin? || current_user.editor?
 
-    render json: { error: 'Unauthorized' }, status: :forbidden
+    render json: { error: "Unauthorized" }, status: :forbidden
   end
 
   def subscription_json(subscription)

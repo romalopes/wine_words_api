@@ -9,9 +9,18 @@ RSpec.describe "Analytics report caching", type: :request do
   include Devise::Test::IntegrationHelpers
 
   let(:cache_store) { ActiveSupport::Cache::MemoryStore.new }
+  let(:admin) { create_user("admin", "Admin") }
+  let(:second_admin) { create_user("admin2", "Admin") }
+  let(:article) do
+    Article.create!(title: "Cache Article #{SecureRandom.hex(3)}", user: admin,
+                    status: "published", published_at: Time.current - 2.days)
+  end
 
   before do
     allow(Rails).to receive(:cache).and_return(cache_store)
+Analytics::Event.create!(viewable_type: "Article", viewable_id: article.id,
+                             identity: "visitor:bbbbbbbb-0000-4000-8000-000000000001",
+                             viewed_at: Time.current - 1.day, accepted: true, source: "web")
   end
 
   def create_user(prefix, role)
@@ -22,18 +31,7 @@ RSpec.describe "Analytics report caching", type: :request do
     user
   end
 
-  let(:admin) { create_user("admin", "Admin") }
-  let(:second_admin) { create_user("admin2", "Admin") }
-  let(:article) do
-    Article.create!(title: "Cache Article #{SecureRandom.hex(3)}", user: admin,
-                    status: "published", published_at: Time.current - 2.days)
-  end
 
-  before do
-    Analytics::Event.create!(viewable_type: "Article", viewable_id: article.id,
-                             identity: "visitor:bbbbbbbb-0000-4000-8000-000000000001",
-                             viewed_at: Time.current - 1.day, accepted: true, source: "web")
-  end
 
   it "serves a repeated identical summary request from the cache" do
     sign_in admin

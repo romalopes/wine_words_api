@@ -31,7 +31,7 @@ class WinePackages::InvoiceReportPdf
   def pdf_options
     {
       page_size: "A4",
-      margin: [40, 40, 40, 60],
+      margin: [ 40, 40, 40, 60 ],
       info: {
         Title: "Invoice Report",
         Producer: "Wine Words",
@@ -43,19 +43,19 @@ class WinePackages::InvoiceReportPdf
   def draw_header(pdf)
     # Draw logo/header section
     if File.exist?(Rails.root.join(HEADER_IMAGE))
-      pdf.image Rails.root.join(HEADER_IMAGE), width: 120, height: 40, at: [40, pdf.bounds.top - 20]
+      pdf.image Rails.root.join(HEADER_IMAGE), width: 120, height: 40, at: [ 40, pdf.bounds.top - 20 ]
     end
 
     pdf.fill_color "4a1020"
-    pdf.fill_rect [0, pdf.bounds.top], pdf.bounds.width, 30
+    pdf.fill_rect [ 0, pdf.bounds.top ], pdf.bounds.width, 30
     pdf.fill_color "ffffff"
-    pdf.draw_text "Invoice Report", size: 20, at: [40, pdf.bounds.top - 35]
+    pdf.draw_text "Invoice Report", size: 20, at: [ 40, pdf.bounds.top - 35 ]
     pdf.fill_color "4a1020"
   end
 
   def draw_title(pdf)
     pdf.move_down 20
-    pdf.draw_text "Invoice report", size: 16, style: :bold, at: [40, pdf.bounds.top]
+    pdf.draw_text "Invoice report", size: 16, style: :bold, at: [ 40, pdf.bounds.top ]
     pdf.move_down 10
   end
 
@@ -64,7 +64,7 @@ class WinePackages::InvoiceReportPdf
 
     pdf.move_down 5
     pdf.fill_color "27615e"
-    pdf.fill_rect [40, pdf.bounds.top], pdf.bounds.width - 80, 20
+    pdf.fill_rect [ 40, pdf.bounds.top ], pdf.bounds.width - 80, 20
     pdf.fill_color "ffffff"
 
     filter_descriptions = {
@@ -81,7 +81,7 @@ class WinePackages::InvoiceReportPdf
 
     y_position = pdf.bounds.top - 35
     active_filters.each do |key, desc|
-      pdf.draw_text desc.call, size: 9, at: [40, y_position]
+      pdf.draw_text desc.call, size: 9, at: [ 40, y_position ]
       y_position -= 15
     end
     pdf.fill_color "4a1020"
@@ -129,7 +129,7 @@ class WinePackages::InvoiceReportPdf
 
     pdf.table(table_data, header: true, cell_style: { size: 8 }, column_widths: column_widths) do
       row(0).font_style = :bold
-      cells.borders = [:bottom]
+      cells.borders = [ :bottom ]
     end
   end
 
@@ -138,21 +138,21 @@ class WinePackages::InvoiceReportPdf
 
     pdf.move_down 5
     pdf.fill_color "27615e"
-    pdf.fill_rect [40, pdf.bounds.top], pdf.bounds.width - 80, 20
+    pdf.fill_rect [ 40, pdf.bounds.top ], pdf.bounds.width - 80, 20
     pdf.fill_color "4a1020"
 
     total_count = @invoices.size
     total_sum = @invoices.sum(&:total) || 0
 
-    pdf.draw_text "Total: #{total_count} invoices — #{number_to_currency(total_sum)}", size: 10, at: [40, pdf.bounds.top - 15]
+    pdf.draw_text "Total: #{total_count} invoices — #{number_to_currency(total_sum)}", size: 10, at: [ 40, pdf.bounds.top - 15 ]
     pdf.fill_color "4a1020"
   end
 
   def draw_footer(pdf)
     pdf.move_down 30
     pdf.fill_color "766963"
-    pdf.draw_text "Generated at #{Time.current.strftime('%Y-%m-%d %H:%M')}", size: 8, at: [40, 30]
-    pdf.draw_text "Wine Words - Invoice Report", size: 8, at: [400, 30]
+    pdf.draw_text "Generated at #{Time.current.strftime('%Y-%m-%d %H:%M')}", size: 8, at: [ 40, 30 ]
+    pdf.draw_text "Wine Words - Invoice Report", size: 8, at: [ 400, 30 ]
     pdf.fill_color "4a1020"
   end
 

@@ -9,7 +9,7 @@
 require "rails_helper"
 
 RSpec.describe TestEmailMailer, type: :mailer do
-  let(:subject) { "Re: the wine tasting notes" }
+  subject { "Re: the wine tasting notes" }
 
   let(:recipient) { "jane@doe.com" }
   let(:content) { "Please ignore this e-mail." }

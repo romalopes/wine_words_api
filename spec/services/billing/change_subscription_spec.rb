@@ -45,6 +45,13 @@ end
 
 RSpec.describe "Billing::ChangeSubscription" do
   let(:provider) { ChangeProvider.new }
+  let(:consumer) { Subscription.find_by!(slug: "consumer") }
+  let(:trade) { Subscription.find_by!(slug: "trade") }
+  let(:user) do
+    u = User.create!(first_name: "roma", email: "change@example.com", password: "password123")
+    u.billing_customers.create!(provider: "stripe", provider_customer_id: "cus_123")
+    activate(u, consumer, "sub_123")
+  end
 
   before do
     load Rails.root.join("db/seeds/subscriptions.rb")
@@ -53,8 +60,6 @@ RSpec.describe "Billing::ChangeSubscription" do
     Billing::Providers.register(ChangeProvider)
   end
 
-  let(:consumer) { Subscription.find_by!(slug: "consumer") }
-  let(:trade) { Subscription.find_by!(slug: "trade") }
 
   def activate(user, plan, provider_sub_id)
     user.user_subscriptions.current.update_all(status: :cancelled, ended_at: Time.current)
@@ -67,11 +72,6 @@ RSpec.describe "Billing::ChangeSubscription" do
     user.reload
   end
 
-  let(:user) do
-    u = User.create!(first_name: "roma", email: "change@example.com", password: "password123")
-    u.billing_customers.create!(provider: "stripe", provider_customer_id: "cus_123")
-    activate(u, consumer, "sub_123")
-  end
 
   describe ".preview" do
     it "returns an upgrade preview with the prorated amount due" do

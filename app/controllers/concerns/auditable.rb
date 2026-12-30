@@ -77,11 +77,11 @@ module Auditable
     # current_user for normal cases.
     actor = if respond_to?(:audit_user, true)
               audit_user
-            elsif respond_to?(:real_current_user, true)
+    elsif respond_to?(:real_current_user, true)
               real_current_user
-            else
+    else
               current_user
-            end
+    end
     impersonated = respond_to?(:impersonating?, true) && impersonating? ? current_user : nil
 
     LogService.log(

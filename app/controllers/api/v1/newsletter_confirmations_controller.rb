@@ -9,7 +9,7 @@ class Api::V1::NewsletterConfirmationsController < ApplicationController
     result = Newsletter::ConfirmService.call(token)
 
     if result.success
-      render json: { status: 'success', message: 'Subscription confirmed successfully' }, status: :ok
+      render json: { status: "success", message: "Subscription confirmed successfully" }, status: :ok
     else
       render json: generic_error, status: :unprocessable_entity
     end
@@ -19,8 +19,8 @@ class Api::V1::NewsletterConfirmationsController < ApplicationController
 
   def generic_error
     {
-      status: 'error',
-      message: 'Invalid or expired confirmation link. Please try subscribing again.'
+      status: "error",
+      message: "Invalid or expired confirmation link. Please try subscribing again."
     }
   end
 end

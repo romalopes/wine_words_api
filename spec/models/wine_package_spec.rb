@@ -750,7 +750,7 @@ RSpec.describe WinePackage, type: :model do
         source: "manual",
         status: "arrived",
         arrived_at: arrival_time,
-        wine_package_items_attributes: [{ vintage_id: vintage.id, quantity: 1 }]
+        wine_package_items_attributes: [ { vintage_id: vintage.id, quantity: 1 } ]
       )
       item = package.wine_package_items.first
 

@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+
 #
 # Idempotent seed for AppSetting records.
 # Loaded from db/seeds.rb (or run directly: bin/rails runner db/seeds/app_settings.rb)
@@ -50,7 +51,7 @@ puts "Seeding AppSettings..."
   "invoice_account_number" => "1234 5678",
 
   # Taste parameters visibility (IDENTITY_193)
-  "show_taste_parameters" => "true",
+  "show_taste_parameters" => "true"
 }.each do |key, value|
   setting = AppSetting.find_or_initialize_by(key: key)
   setting.value = value.to_s

@@ -2,6 +2,16 @@ require "rails_helper"
 
 RSpec.describe WinePackages::Notifications::Lifecycle do
   let(:producer) { Producer.create!(name: "Lifecycle Producer") }
+  let!(:admin) { user("Lifecycle Admin", "lifecycle-admin@example.com", role: "Admin") }
+  let!(:editor) { user("Lifecycle Editor", "lifecycle-editor@example.com", role: "Editor") }
+  let!(:reviewer) { user("Lifecycle Reviewer", "lifecycle-reviewer@example.com", role: "Reviewer") }
+  let!(:owner) { user("Lifecycle Owner", "lifecycle-owner@example.com") }
+  let!(:manager) { user("Lifecycle Manager", "lifecycle-manager@example.com") }
+  let!(:contributor) { user("Lifecycle Contributor", "lifecycle-contributor@example.com") }
+  let(:package) do
+    WinePackage.create!(producer: producer, created_by: owner, requested_by: owner,
+                        source: "producer_request", status: "requested")
+  end
 
   def user(name, email, role: nil)
     record = User.create!(first_name: name, email: email, password: "password123")
@@ -9,12 +19,6 @@ RSpec.describe WinePackages::Notifications::Lifecycle do
     record
   end
 
-  let!(:admin) { user("Lifecycle Admin", "lifecycle-admin@example.com", role: "Admin") }
-  let!(:editor) { user("Lifecycle Editor", "lifecycle-editor@example.com", role: "Editor") }
-  let!(:reviewer) { user("Lifecycle Reviewer", "lifecycle-reviewer@example.com", role: "Reviewer") }
-  let!(:owner) { user("Lifecycle Owner", "lifecycle-owner@example.com") }
-  let!(:manager) { user("Lifecycle Manager", "lifecycle-manager@example.com") }
-  let!(:contributor) { user("Lifecycle Contributor", "lifecycle-contributor@example.com") }
 
   before do
     ProducerMembership.create!(user: owner, producer: producer, membership_type: "owner", created_by: admin)
@@ -22,10 +26,6 @@ RSpec.describe WinePackages::Notifications::Lifecycle do
     ProducerMembership.create!(user: contributor, producer: producer, membership_type: "contributor", created_by: admin)
   end
 
-  let(:package) do
-    WinePackage.create!(producer: producer, created_by: owner, requested_by: owner,
-                        source: "producer_request", status: "requested")
-  end
 
   it "delivers submissions to every admin/editor but not reviewers" do
     described_class.deliver!(package, event: "requested", actor: owner)

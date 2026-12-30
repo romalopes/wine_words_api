@@ -4,6 +4,10 @@ require "devise"
 # InvoiceMailer (IDENTITY_214 Phase 12): builds the invoice email with the PDF
 # attachment and the configurable "from" address (AppSetting.invoice_from_email).
 RSpec.describe InvoiceMailer, type: :mailer do
+  subject(:mail) do
+    described_class.invoice_email(invoice, invoice.wine_package, owner, "%PDF-1.4 fake")
+  end
+
   let(:admin) do
     user = User.create!(first_name: "MailAdmin", email: "mail-admin@example.com", password: "password123")
     user.roles << Role.find_or_create_by!(name: "Admin")
@@ -16,8 +20,8 @@ RSpec.describe InvoiceMailer, type: :mailer do
     pkg = WinePackage.create!(
       producer: producer, status: "editorial_pending", source: "trade_submission",
       submitter: producer_user,
-      contact_snapshot: {"company_name" => "Mail Owner Co", "contact_name" => "Mail Owner", "email" => "owner@example.com"},
-      wine_package_items_attributes: [{proposed_wine_name: "Spec Wine", proposed_vintage_year: 2023, quantity: 5}]
+      contact_snapshot: { "company_name" => "Mail Owner Co", "contact_name" => "Mail Owner", "email" => "owner@example.com" },
+      wine_package_items_attributes: [ { proposed_wine_name: "Spec Wine", proposed_vintage_year: 2023, quantity: 5 } ]
     )
     pkg.confirm_billable_quantity!(5, by: admin)
     pkg.wine_package_invoices.create!(
@@ -37,22 +41,19 @@ RSpec.describe InvoiceMailer, type: :mailer do
     }
   end
 
-  subject(:mail) do
-    described_class.invoice_email(invoice, invoice.wine_package, owner, "%PDF-1.4 fake")
-  end
 
   it "addresses the package owner" do
-    expect(mail.to).to eq(["owner@example.com"])
+    expect(mail.to).to eq([ "owner@example.com" ])
   end
 
   it "sends from the default invoice_from_email with the billing display name" do
-    expect(mail.from).to eq([AppSetting::DEFAULTS.fetch("invoice_from_email")])
+    expect(mail.from).to eq([ AppSetting::DEFAULTS.fetch("invoice_from_email") ])
     expect(mail["From"].to_s).to include("Wine Words Billing")
   end
 
   it "uses AppSetting.invoice_from_email when configured" do
     AppSetting.set!(:invoice_from_email, "accounts@winewords.com")
-    expect(mail.from).to eq(["accounts@winewords.com"])
+    expect(mail.from).to eq([ "accounts@winewords.com" ])
     expect(mail["From"].to_s).to include("Wine Words Billing")
   end
 

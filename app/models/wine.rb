@@ -416,19 +416,19 @@ class Wine < ApplicationRecord
   def user_linked?(user)
     return false unless user
     return true if user.wine_manager?
-    
+
     # Check if user has reviewed a vintage of this wine
     return true if Review.joins(:vintage).where(vintages: { wine_id: id }, user: user).exists?
-    
+
     # Check if user is assigned as reviewer in a wine package for this wine
     return true if WinePackage.joins(wine_package_items: :vintage)
                                .where(vintages: { wine_id: id })
                                .where(reviewer: user)
                                .exists?
-    
+
     # Check if user is a producer member (owner/manager/contributor) of this wine's producer
     return true if ProducerMembership.where(user: user, producer: producer, membership_type: ProducerMembership::MEMBERSHIP_TYPES).exists?
-    
+
     false
   end
 

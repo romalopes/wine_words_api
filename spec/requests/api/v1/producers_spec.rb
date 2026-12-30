@@ -124,7 +124,7 @@ RSpec.describe "Api::V1::Producers", type: :request do
         )
         expect(body["address"]["country"]["code"]).to eq("AU")
         expect(body["country"]["code"]).to eq("AU")
-        expect(body["grapes"].map { |g| g["name"] }).to match_array([ "Shiraz", "Riesling" ])
+        expect(body["grapes"].map { |g| g["name"] }).to contain_exactly("Shiraz", "Riesling")
       end
 
       it "creates the nested address with a default country" do

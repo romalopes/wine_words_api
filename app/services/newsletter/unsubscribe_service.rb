@@ -13,25 +13,25 @@ module Newsletter
 
     def call
       subscription = find_subscription
-      return failure('Subscription not found') unless subscription
+      return failure("Subscription not found") unless subscription
 
       # Check if already unsubscribed or suppressed
       if subscription.unsubscribed? || subscription.suppressed?
-        return Result.new(success: true, message: 'Already unsubscribed', subscription: subscription)
+        return Result.new(success: true, message: "Already unsubscribed", subscription: subscription)
       end
 
       # Verify token if provided (for public unsubscribe links)
       if @raw_token.present?
-        return failure('Invalid unsubscribe token') unless subscription.unsubscribe!(@raw_token)
+        return failure("Invalid unsubscribe token") unless subscription.unsubscribe!(@raw_token)
       else
         # Authenticated unsubscribe (no token needed)
-        return failure('Unable to unsubscribe') unless subscription.unsubscribe!
+        return failure("Unable to unsubscribe") unless subscription.unsubscribe!
       end
 
       # Enqueue provider suppression job
       Newsletter::SyncSubscriptionJob.perform_later(subscription.id)
 
-      Result.new(success: true, message: 'Unsubscribed successfully', subscription: subscription)
+      Result.new(success: true, message: "Unsubscribed successfully", subscription: subscription)
     end
 
     private

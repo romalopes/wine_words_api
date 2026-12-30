@@ -6,6 +6,13 @@ require "rails_helper"
 # ORDER BY fragments. The HTTP-level behaviour is covered by the grouped and
 # search request specs; this one pins the pieces those endpoints rely on.
 RSpec.describe TextSearchable do
+  # Shared by the describes below: an author because every searchable row indexes
+  # one, and a builder because a vector is only interesting once something is in
+  # it.
+  let(:author) do
+    User.create!(first_name: "Searcher", email: "searcher@example.com", password: "password123")
+  end
+
   describe ".build_tsquery" do
     it "returns nil when there is nothing to search for" do
       expect(described_class.build_tsquery(nil)).to be_nil
@@ -74,12 +81,6 @@ RSpec.describe TextSearchable do
     end
   end
 
-  # Shared by the describes below: an author because every searchable row indexes
-  # one, and a builder because a vector is only interesting once something is in
-  # it.
-  let(:author) do
-    User.create!(first_name: "Searcher", email: "searcher@example.com", password: "password123")
-  end
 
   def create_article(title, body: nil, tag_names: [])
     article = Article.create!(title: title, body: body, status: "published", user: author)
@@ -188,7 +189,7 @@ RSpec.describe TextSearchable do
       # Two of the five land in the first batch, one in the last: nothing may
       # slip through the seams, and a second pass may not find new work.
       expect(Article.reindex_search_vectors!(batch_size: 2)).to eq(5)
-      expect(Article.text_search("shiraz").pluck(:title)).to contain_exactly(*titles)
+      expect(Article.text_search("shiraz").pluck(:title)).to match_array(titles)
       expect(Article.reindex_search_vectors!(batch_size: 2)).to eq(5)
       expect(Article.search_vector_status).to eq(total: 5, indexed: 5, missing: 0)
     end

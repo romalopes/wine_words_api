@@ -40,7 +40,7 @@ module WinePackages
     # Cancelled invoices release their bottles and don't count as invoiced.
     def billable_uninvoiced
       active = manual_invoices.where(status: %i[sent paid]).sum(:billable_bottle_count)
-      [billable_to_date - active, 0].max
+      [ billable_to_date - active, 0 ].max
     end
 
     # Sum of totals for all non-draft manual invoices.

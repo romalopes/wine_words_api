@@ -99,6 +99,7 @@ RSpec.describe "POST /api/v1/analytics/views", type: :request do
 
   context "authenticated" do
     let(:viewer) { create_user("viewer") }
+
     before { sign_in viewer }
 
     it "uses account identity" do

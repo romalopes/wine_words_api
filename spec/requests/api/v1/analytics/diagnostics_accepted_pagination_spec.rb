@@ -20,7 +20,11 @@ RSpec.describe "GET /api/v1/analytics/diagnostics/accepted - Pagination", type: 
   let(:admin) { create_user("admin", roles: [ "Admin" ]) }
   let(:article) { create_article(admin) }
 
-  before { AppSetting.set!("analytics_diagnostics_enabled", true) }
+  before { AppSetting.set!("analytics_diagnostics_enabled", true)
+sign_in admin
+    30.times { |i| create_event("visitor:#{SecureRandom.uuid}") }
+   }
+
   after { AppSetting.set!("analytics_diagnostics_enabled", false) }
 
   def create_event(identity, attrs = {})
@@ -31,10 +35,6 @@ RSpec.describe "GET /api/v1/analytics/diagnostics/accepted - Pagination", type: 
     }.merge(attrs))
   end
 
-  before do
-    sign_in admin
-    30.times { |i| create_event("visitor:#{SecureRandom.uuid}") }
-  end
 
   it "defaults to page 1, 25 per page" do
     get "/api/v1/analytics/diagnostics/accepted"

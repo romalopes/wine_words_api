@@ -1,6 +1,6 @@
 module Newsletter
   class TokenGenerator
-    DIGEST_ALGO = 'SHA256'.freeze
+    DIGEST_ALGO = "SHA256".freeze
     TOKEN_BYTES = 32
 
     def self.generate_raw_token

@@ -17,7 +17,7 @@ class Api::V1::Trade::PackagesController < ApplicationController
   skip_before_action :enforce_email_verification!, only: %i[guest_show claim]
 
   before_action :set_owned_package, only: %i[show update_shipping_address]
-  before_action :set_claimable_package, only: [:claim_by_email]
+  before_action :set_claimable_package, only: [ :claim_by_email ]
   before_action :set_guest_package, only: %i[guest_show claim]
 
   rescue_from Trade::Error, with: :render_trade_error
@@ -76,7 +76,7 @@ class Api::V1::Trade::PackagesController < ApplicationController
 
   def set_owned_package
     @package = WinePackage.trade_submissions.find_by(id: params[:id])
-    return render_not_found if @package.nil? || @package.submitter_id != current_user.id
+    render_not_found if @package.nil? || @package.submitter_id != current_user.id
   end
 
   # Like set_owned_package, but tolerant of UNCLAIMED submissions: claiming is
@@ -84,13 +84,13 @@ class Api::V1::Trade::PackagesController < ApplicationController
   def set_claimable_package
     @package = WinePackage.trade_submissions.find_by(id: params[:id])
     return render_not_found if @package.nil?
-    return render_not_found if @package.claimed? && @package.submitter_id != current_user.id
+    render_not_found if @package.claimed? && @package.submitter_id != current_user.id
   end
 
   def set_guest_package
     digest = EmailVerificationService.digest_token(params[:token].to_s)
     @package = WinePackage.find_by(guest_token_digest: digest)
-    return render_not_found if @package.nil? || !@package.guest_token_valid?(params[:token])
+    render_not_found if @package.nil? || !@package.guest_token_valid?(params[:token])
   end
 
   def shipping_address_params

@@ -25,7 +25,7 @@ module Trade
         session = Stripe::Checkout::Session.create(
           mode: "payment",
           customer_email: package.contact_email,
-          line_items: [line_item],
+          line_items: [ line_item ],
           metadata: metadata,
           success_url: success_url,
           cancel_url: cancel_url

@@ -7,11 +7,6 @@ RSpec.describe "Api::V1::Wines", type: :request do
   let(:wine_manager) do
     User.create!(first_name: "Manager", email: "wine-manager@example.com", password: "password123")
   end
-
-  before do
-    wine_manager.roles << Role.find_or_create_by!(name: "Admin")
-  end
-
   let(:taste_acidity) do
     TasteParameter.create!(slug: "acidity", label: "Acidity",
       label_1: "Low", label_2: "Medium (-)", label_3: "Medium",
@@ -25,6 +20,15 @@ RSpec.describe "Api::V1::Wines", type: :request do
       help: "Weight of the wine.")
   end
 
+  before do
+    wine_manager.roles << Role.find_or_create_by!(name: "Admin")
+WineTasteParameter.create!(wine: wine_one, taste_parameter: taste_acidity, score: 3)
+    WineTasteParameter.create!(wine: wine_one, taste_parameter: taste_body, score: 5)
+    WineTasteParameter.create!(wine: wine_two, taste_parameter: taste_acidity, score: 5)
+    WineTasteParameter.create!(wine: wine_two, taste_parameter: taste_body, score: 1)
+  end
+
+
   let!(:wine_one) do
     Wine.create! slug: "penfolds-bin-389",
       name: "Penfolds Bin 389", color: "Red",
@@ -35,12 +39,7 @@ RSpec.describe "Api::V1::Wines", type: :request do
       name: "Tyrrell's Vat 1 Semillon", color: "White",
       prompt: "Classic Hunter semillon.", producer: producer
   end
-  before do
-    WineTasteParameter.create!(wine: wine_one, taste_parameter: taste_acidity, score: 3)
-    WineTasteParameter.create!(wine: wine_one, taste_parameter: taste_body, score: 5)
-    WineTasteParameter.create!(wine: wine_two, taste_parameter: taste_acidity, score: 5)
-    WineTasteParameter.create!(wine: wine_two, taste_parameter: taste_body, score: 1)
-  end
+
 
   describe "GET /api/v1/wines" do
     it "filters producer wines before paginating and counting them" do

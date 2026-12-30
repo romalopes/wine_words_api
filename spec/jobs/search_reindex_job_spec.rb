@@ -178,7 +178,7 @@ RSpec.describe SearchReindexJob do
   end
 
   describe "#perform" do
-    it "will not constantise a class outside the searchable whitelist" do
+    it "does not constantise a class outside the searchable whitelist" do
       expect { described_class.perform_now("User", [ author.id ]) }.not_to raise_error
       expect { described_class.perform_now("Object", [ 1 ]) }.not_to raise_error
     end

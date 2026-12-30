@@ -21,7 +21,12 @@ RSpec.describe "GET /api/v1/analytics/diagnostics/accepted - Masking", type: :re
   let(:article) { create_article(admin) }
   let(:visitor_id) { "550e8400-e29b-41d4-a716-446655440000" }
 
-  before { AppSetting.set!("analytics_diagnostics_enabled", true) }
+  before { AppSetting.set!("analytics_diagnostics_enabled", true)
+sign_in admin
+    create_event("account:#{admin.id}")
+    create_event("visitor:#{visitor_id}")
+   }
+
   after { AppSetting.set!("analytics_diagnostics_enabled", false) }
 
   def create_event(identity, attrs = {})
@@ -32,11 +37,6 @@ RSpec.describe "GET /api/v1/analytics/diagnostics/accepted - Masking", type: :re
     }.merge(attrs))
   end
 
-  before do
-    sign_in admin
-    create_event("account:#{admin.id}")
-    create_event("visitor:#{visitor_id}")
-  end
 
   it "returns paginated masked events" do
     get "/api/v1/analytics/diagnostics/accepted"

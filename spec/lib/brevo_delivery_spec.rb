@@ -46,7 +46,7 @@ RSpec.describe BrevoDelivery do
       plain = Mail.new do
         from "a@example.com"
         to "c@example.com"
-        subject "Hi"
+        subject :Hi
         body "hi"
       end
 

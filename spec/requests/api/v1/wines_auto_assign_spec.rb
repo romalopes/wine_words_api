@@ -8,11 +8,10 @@ RSpec.describe "Api::V1::Wines", type: :request do
     User.create!(first_name: "Manager", email: "wine-manager@example.com", password: "password123")
   end
 
-  before { sign_in wine_manager }
+  before { sign_in wine_manager
+wine_manager.roles << Role.find_or_create_by!(name: "Admin")
+   }
 
-  before do
-    wine_manager.roles << Role.find_or_create_by!(name: "Admin")
-  end
 
   describe "auto-assigned profile when no taste parameters are submitted" do
     def acidity

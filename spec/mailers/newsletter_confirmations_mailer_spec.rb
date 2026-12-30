@@ -10,8 +10,8 @@ RSpec.describe NewsletterConfirmationsMailer, type: :mailer do
   describe "#confirmation" do
     it "renders the headers" do
       expect(mail.subject).to eq("Confirm your Wine Words newsletter subscription")
-      expect(mail.to).to eq(["test@example.com"])
-      expect(mail.from).to eq(["support@wine-words.com"])
+      expect(mail.to).to eq([ "test@example.com" ])
+      expect(mail.from).to eq([ "support@wine-words.com" ])
     end
 
     it "renders the body with confirmation link" do

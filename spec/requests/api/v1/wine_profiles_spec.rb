@@ -14,13 +14,21 @@ RSpec.describe "Api::V1::WineProfiles", type: :request do
       user.roles << Role.find_or_create_by!(name: "Reviewer")
     end
   end
+  let(:taste_acidity) { TasteParameter.create!(slug: "acidity", label: "Acidity", label_1: "Low", label_2: "Medium (-)", label_3: "Medium", label_4: "Medium (+)", label_5: "High", help: "Brightness on the palate.") }
+  let(:taste_body)    { TasteParameter.create!(slug: "body",    label: "Body",    label_1: "Light", label_2: "Medium (-)", label_3: "Medium", label_4: "Medium (+)", label_5: "Full", help: "Weight of the wine.") }
 
   before do
     sign_in wine_manager
+profile_one.profile_grapes << pinot_noir
+    profile_one.profile_regions << [ burgundy, oregon ]
+    profile_two.profile_grapes << chardonnay_grape
+    profile_two.profile_regions << burgundy
+    WineProfileTasteParameter.create!(wine_profile: profile_one, taste_parameter: taste_acidity, score: 4)
+    WineProfileTasteParameter.create!(wine_profile: profile_one, taste_parameter: taste_body,    score: 2)
+    WineProfileTasteParameter.create!(wine_profile: profile_two, taste_parameter: taste_acidity, score: 3)
+    WineProfileTasteParameter.create!(wine_profile: profile_two, taste_parameter: taste_body,    score: 4)
   end
 
-  let(:taste_acidity) { TasteParameter.create!(slug: "acidity", label: "Acidity", label_1: "Low", label_2: "Medium (-)", label_3: "Medium", label_4: "Medium (+)", label_5: "High", help: "Brightness on the palate.") }
-  let(:taste_body)    { TasteParameter.create!(slug: "body",    label: "Body",    label_1: "Light", label_2: "Medium (-)", label_3: "Medium", label_4: "Medium (+)", label_5: "Full", help: "Weight of the wine.") }
   let!(:pinot_noir) { Grape.create!(name: "Pinot Noir") }
   let!(:chardonnay_grape) { Grape.create!(name: "Chardonnay") }
   let!(:tempranillo_grape) { Grape.create!(name: "Tempranillo") }
@@ -51,16 +59,6 @@ RSpec.describe "Api::V1::WineProfiles", type: :request do
     )
   end
 
-  before do
-    profile_one.profile_grapes << pinot_noir
-    profile_one.profile_regions << [ burgundy, oregon ]
-    profile_two.profile_grapes << chardonnay_grape
-    profile_two.profile_regions << burgundy
-    WineProfileTasteParameter.create!(wine_profile: profile_one, taste_parameter: taste_acidity, score: 4)
-    WineProfileTasteParameter.create!(wine_profile: profile_one, taste_parameter: taste_body,    score: 2)
-    WineProfileTasteParameter.create!(wine_profile: profile_two, taste_parameter: taste_acidity, score: 3)
-    WineProfileTasteParameter.create!(wine_profile: profile_two, taste_parameter: taste_body,    score: 4)
-  end
 
   describe "GET /api/v1/wine_profiles" do
     it "returns a successful response" do
@@ -97,14 +95,14 @@ RSpec.describe "Api::V1::WineProfiles", type: :request do
       expect(first["grapes"]).not_to be_nil
       expect(first["regions"]).not_to be_nil
       expect(first["grapes"]).to eq([ "Pinot Noir" ])
-      expect(first["regions"]).to match_array([ "Burgundy", "Oregon" ])
+      expect(first["regions"]).to contain_exactly("Burgundy", "Oregon")
 
       # `profile_grapes` / `profile_regions` are link objects for /grapes/:slug and /regions/:slug.
       expect(first["profile_grapes"]).to contain_exactly(
         a_hash_including("slug" => "pinot-noir", "name" => "Pinot Noir")
       )
-      expect(first["profile_regions"].map { |r| r["slug"] }).to match_array([ "burgundy", "oregon" ])
-      expect(first["profile_regions"].map { |r| r["name"] }).to match_array([ "Burgundy", "Oregon" ])
+      expect(first["profile_regions"].map { |r| r["slug"] }).to contain_exactly("burgundy", "oregon")
+      expect(first["profile_regions"].map { |r| r["name"] }).to contain_exactly("Burgundy", "Oregon")
     end
   end
 

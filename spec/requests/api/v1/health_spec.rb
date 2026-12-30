@@ -225,6 +225,7 @@ RSpec.describe "Api::V1::Health", type: :request do
       end
     end
   end
+
   # The check that would have caught the empty search index: every other
   # endpoint answered 200 while `?query=` returned nothing, because a NULL
   # tsvector matches nothing and nothing counted how many rows had one.
