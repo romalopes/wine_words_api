@@ -74,6 +74,9 @@ group :development, :test do
   # Omakase Ruby styling [https://github.com/rails/rubocop-rails-omakase/]
   gem "rubocop-rails-omakase", require: false
 
+  # RSpec-specific RuboCop cops (issue #206 unified RuboCop plan, Wine Words API)
+  gem "rubocop-rspec", require: false
+
   # RSpec testing framework
   gem "rspec-rails", "~> 7.0"
 end
