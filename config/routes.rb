@@ -111,6 +111,7 @@ Rails.application.routes.draw do
       get "health", to: "health#index"
       get "health/detailed", to: "health#detailed"
       get "health/search_index", to: "health#search_index"
+      get "health/processes", to: "health#processes"
 
       # --- Diagnostics: health e-mail tool (issue #167) ------------------------- #
       # `email_transport` is public (no auth) so the React ApiHealth page can

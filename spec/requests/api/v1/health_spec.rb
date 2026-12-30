@@ -292,4 +292,43 @@ RSpec.describe "Api::V1::Health", type: :request do
       expect(response).to have_http_status(:ok)
     end
   end
+
+  describe "GET /api/v1/health/processes" do
+    it "is admin-only, like the other diagnostics" do
+      get "/api/v1/health/processes"
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it "rejects a non-admin authenticated user" do
+      user = User.create!(first_name: "Guest Procs", email: "guest-processes@example.com",
+                          password: "password123")
+      sign_in user
+      get "/api/v1/health/processes"
+      expect(response).to have_http_status(:forbidden)
+    end
+
+    it "reports the current process and its GC counters for an admin" do
+      sign_in admin
+      get "/api/v1/health/processes"
+
+      expect(response).to have_http_status(:ok)
+      body = JSON.parse(response.body)
+      expect(body["current"]["pid"]).to eq(Process.pid)
+      expect(body["current"]["gc"]["heap_live_slots"]).to be_a(Integer)
+      expect(body["processes"]).to be_an(Array)
+      expect(body["totals"]["process_count"]).to eq(body["processes"].size)
+      expect(body["generated_at"]).to be_present
+    end
+
+    it "never exposes command lines or credentials" do
+      sign_in admin
+      get "/api/v1/health/processes"
+
+      expect(response.body).not_to include("cmdline")
+      expect(response.body).not_to include("PATH")
+      if ENV["DATABASE_URL"].present?
+        expect(response.body).not_to include(ENV["DATABASE_URL"])
+      end
+    end
+  end
 end

@@ -17,7 +17,11 @@ class Api::V1::WinesController < ApplicationController
   skip_before_action :authenticate_user!, only: [ :index, :show, :search, :advanced_search ]
 
   def index
-    wines = Wine.eager_load(:producer).preload(:grapes, :regions, :categories, images: { file_attachment: :blob }).order(:name)
+    wines = Wine.eager_load(:producer)
+                .preload(:grapes, :regions, :categories,
+                         wine_taste_parameters: :taste_parameter,
+                         images: { file_attachment: :blob })
+                .order(:name)
     wines = wines.where(producer_id: params[:producer_id]) if params[:producer_id].present?
     wines = wines.joins(:grapes).where(grapes: { id: params[:grape_id] }) if params[:grape_id].present?
     wines = wines.joins(:wine_categories).where(wine_categories: { category_id: params[:category_id] }) if params[:category_id].present?
@@ -47,6 +51,12 @@ class Api::V1::WinesController < ApplicationController
   # grouped under "Uncategorised" and always appears last; category display
   # order mirrors the frontend (sort_order_wine asc with nulls last, then
   # name, Uncategorised last).
+  #
+  # Cards are serialized with `include_parameters: false`: the grouped view
+  # never renders taste parameters, and reading them would cost one query per
+  # wine (wine_taste_parameters) plus one per taste parameter for data the
+  # response would then throw away. That also skips Wine#user_linked?, whose
+  # EXISTS queries are only needed to decide which scores may be shown.
   def grouped
     per_group = params[:per_group].to_i
     per_group = 12 if per_group <= 0
@@ -83,17 +93,29 @@ class Api::V1::WinesController < ApplicationController
     vintage_counts = wines_by_id.transform_values { |wine| wine[:list_vintages_count].to_i }
 
     # Bucket each window row into its category group (0 == Uncategorised).
+    # A wine in several categories yields one row per category, so the card is
+    # serialized once and the same hash reused: identical payload, without
+    # rebuilding (and re-allocating) the card for every group it appears in.
     groups = Hash.new { |h, k| h[k] = [] }
     liked_ids = Likes.liked_ids_for(wines_by_id.values, current_user)
+    cards_by_wine_id = {}
     rows.each do |row|
       cat_id = row.grouped_cat_id == 0 ? nil : row.grouped_cat_id
-      groups[cat_id] << WineListSerializer.new(wines_by_id[row.id], request.base_url, vintage_counts, liked_ids: liked_ids, user: current_user).as_json
+      cards_by_wine_id[row.id] ||= WineListSerializer.new(wines_by_id[row.id], request.base_url,
+                                                          vintage_counts, liked_ids: liked_ids,
+                                                          user: current_user,
+                                                          include_parameters: false).as_json
+      groups[cat_id] << cards_by_wine_id[row.id]
     end
 
     category_counts = rows.to_h { |row| [ row.grouped_cat_id, row.grouped_count.to_i ] }
     uncategorised_count = category_counts.fetch(0, 0)
 
-    categories = Category.where(id: groups.keys.compact).to_a
+    # The group headers' categories are already loaded on the wines (preload
+    # above), so reuse them instead of re-querying the same rows. Filtering on
+    # `groups.key?` keeps the header set identical: a wine's category that
+    # produced no window row (its rn fell past `per_group`) must not appear.
+    categories = wines_by_id.values.flat_map(&:categories).uniq.select { |c| groups.key?(c.id) }
     ordered = categories.select { |c| c.sort_order_wine.present? }.sort_by { |c| [ c.sort_order_wine, c.name.to_s ] }
     unordered = categories.reject { |c| c.sort_order_wine.present? }.sort_by { |c| c.name.to_s }
 
@@ -114,7 +136,9 @@ class Api::V1::WinesController < ApplicationController
   # See Wine.advanced_search for the query construction (EXISTS-based,
   # index-friendly, no row duplication).
   def advanced_search
-    wines = Wine.eager_load(:producer).preload(:grapes, :regions, :categories, images: { file_attachment: :blob })
+    wines = Wine.eager_load(:producer).preload(:grapes, :regions, :categories,
+                                               wine_taste_parameters: :taste_parameter,
+                                               images: { file_attachment: :blob })
                 .advanced_search(advanced_search_filters)
                 .order(:name)
 

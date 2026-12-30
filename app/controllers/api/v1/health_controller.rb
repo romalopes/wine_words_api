@@ -20,7 +20,7 @@ class Api::V1::HealthController < ApplicationController
   # name, so a second `before_action :authenticate_admin!, only: ...` would
   # replace this one's action list rather than add to it, and would quietly
   # un-gate whatever it stopped naming.
-  before_action :authenticate_admin!, only: %i[detailed search_index]
+  before_action :authenticate_admin!, only: %i[detailed search_index processes]
 
 
   # GET /api/v1/health
@@ -106,6 +106,23 @@ class Api::V1::HealthController < ApplicationController
       reindex_command: "bin/rails search:reindex",
       generated_at: Time.current.utc.iso8601
     }
+  end
+
+  # GET /api/v1/health/processes — admin-only per-process memory report.
+  #
+  # Reports RSS for every Ruby process in this container (Puma, Thruster and
+  # the Solid Queue supervisor / dispatcher / worker / scheduler) plus the GC
+  # counters of the process answering the request — the numbers needed to tell
+  # which process was responsible for a memory spike, which the per-request
+  # "GC: x ms" log line cannot answer. See Diagnostics::Processes for how the
+  # processes are identified (dynamic, never by hardcoded PID) and for why GC
+  # statistics are only available for the current process.
+  def processes
+    render json: Diagnostics::Processes.report
+  rescue StandardError => error
+    Rails.logger.warn("[health] process report failed: #{error.class}: #{error.message}")
+    render json: { error: "Process report unavailable", code: "process_report_failed" },
+           status: :internal_server_error
   end
 
   # GET /api/v1/health/email/transport — public, no auth.
