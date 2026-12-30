@@ -194,15 +194,15 @@ RSpec.describe Notifications, type: :service do
 
   describe Notifications::Visibility do
     it "hides draft and archived reviews/articles" do
-      expect(Notifications::Visibility.visible?(review)).to be true
+      expect(described_class.visible?(review)).to be true
       review.update!(status: "draft")
-      expect(Notifications::Visibility.visible?(review.reload)).to be false
+      expect(described_class.visible?(review.reload)).to be false
     end
 
     it "treats wines and producers as always visible" do
-      expect(Notifications::Visibility.visible?(wine)).to be true
-      expect(Notifications::Visibility.visible?(producer)).to be true
-      expect(Notifications::Visibility.visible?(nil)).to be false
+      expect(described_class.visible?(wine)).to be true
+      expect(described_class.visible?(producer)).to be true
+      expect(described_class.visible?(nil)).to be false
     end
   end
 end

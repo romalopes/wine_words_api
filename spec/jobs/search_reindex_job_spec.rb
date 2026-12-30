@@ -142,7 +142,7 @@ RSpec.describe SearchReindexJob do
       wine.update!(name: "Tarnhide")
 
       expect { enqueue_only(wine) }
-        .to have_enqueued_job(SearchReindexJob).with("Review", [ review.id ])
+        .to have_enqueued_job(described_class).with("Review", [ review.id ])
       expect(untouched.reload.searchable.to_s).not_to include("tarnhide")
     end
 
@@ -155,7 +155,7 @@ RSpec.describe SearchReindexJob do
 
       # The payloads read off the queue rather than a matcher chain, which would
       # otherwise demand one job carrying both argument lists.
-      queued = enqueued_jobs.select { |job| job[:job] == SearchReindexJob }
+      queued = enqueued_jobs.select { |job| job[:job] == described_class }
       expect(queued.map { |job| job[:args] })
         .to contain_exactly([ "Review", [ review.id ] ], [ "Article", [ article.id ] ])
     end
@@ -165,7 +165,7 @@ RSpec.describe SearchReindexJob do
 
       wine.update!(color: "White")
 
-      expect { enqueue_only(wine) }.not_to have_enqueued_job(SearchReindexJob)
+      expect { enqueue_only(wine) }.not_to have_enqueued_job(described_class)
     end
 
     it "skips an empty target instead of enqueueing a job that repairs nothing" do
@@ -173,7 +173,7 @@ RSpec.describe SearchReindexJob do
 
       stray.update!(name: "Mivale Crossing")
 
-      expect { enqueue_only(stray) }.not_to have_enqueued_job(SearchReindexJob)
+      expect { enqueue_only(stray) }.not_to have_enqueued_job(described_class)
     end
   end
 

@@ -13,12 +13,12 @@ RSpec.describe Follow, type: :model do
 
   describe "associations" do
     it "belongs to user" do
-      follow = Follow.new(user: user, followable: producer)
+      follow = described_class.new(user: user, followable: producer)
       expect(follow.user).to eq(user)
     end
 
     it "belongs to a polymorphic followable" do
-      follow = Follow.new(user: user, followable: producer)
+      follow = described_class.new(user: user, followable: producer)
       expect(follow.followable).to eq(producer)
       expect(follow.followable_type).to eq("Producer")
     end
@@ -26,78 +26,78 @@ RSpec.describe Follow, type: :model do
 
   describe "validations" do
     it "requires a followable_type and followable_id" do
-      follow = Follow.new(user: user)
+      follow = described_class.new(user: user)
       expect(follow).not_to be_valid
       expect(follow.errors[:followable_type]).to be_present
     end
 
     it "allows only Producer, Wine, Review, Article" do
-      follow = Follow.new(user: user, followable_type: "Producer", followable: producer)
+      follow = described_class.new(user: user, followable_type: "Producer", followable: producer)
       expect(follow).to be_valid
 
-      follow = Follow.new(user: user, followable_type: "Wine", followable: wine)
+      follow = described_class.new(user: user, followable_type: "Wine", followable: wine)
       expect(follow).to be_valid
 
-      follow = Follow.new(user: user, followable_type: "Review", followable: review)
+      follow = described_class.new(user: user, followable_type: "Review", followable: review)
       expect(follow).to be_valid
 
-      follow = Follow.new(user: user, followable_type: "Article", followable: article)
+      follow = described_class.new(user: user, followable_type: "Article", followable: article)
       expect(follow).to be_valid
 
-      follow = Follow.new(user: user, followable_type: "Vintage", followable: vintage)
+      follow = described_class.new(user: user, followable_type: "Vintage", followable: vintage)
       expect(follow).not_to be_valid
       expect(follow.errors[:followable_type]).to be_present
     end
 
     it "prevents duplicate follows for same user and target" do
-      Follow.create!(user: user, followable: producer)
-      duplicate = Follow.new(user: user, followable: producer)
+      described_class.create!(user: user, followable: producer)
+      duplicate = described_class.new(user: user, followable: producer)
       expect(duplicate).not_to be_valid
       expect(duplicate.errors[:user_id]).to be_present
     end
 
     it "allows different users to follow same target" do
-      Follow.create!(user: user, followable: producer)
-      other_follow = Follow.new(user: other_user, followable: producer)
+      described_class.create!(user: user, followable: producer)
+      other_follow = described_class.new(user: other_user, followable: producer)
       expect(other_follow).to be_valid
     end
 
     it "allows same user to follow different targets" do
-      Follow.create!(user: user, followable: producer)
-      other_follow = Follow.new(user: user, followable: wine)
+      described_class.create!(user: user, followable: producer)
+      other_follow = described_class.new(user: user, followable: wine)
       expect(other_follow).to be_valid
     end
   end
 
   describe "visibility validation" do
     it "allows following a published review" do
-      follow = Follow.new(user: user, followable: review)
+      follow = described_class.new(user: user, followable: review)
       expect(follow).to be_valid
     end
 
     it "rejects following a draft review by another user" do
-      follow = Follow.new(user: user, followable: draft_review)
+      follow = described_class.new(user: user, followable: draft_review)
       expect(follow).not_to be_valid
     end
 
     it "allows author to follow their own draft review" do
       my_draft = Review.create!(vintage: vintage, user: user, title: "My Draft", comment: "Draft", score: 80, status: "draft", source: "manual")
-      follow = Follow.new(user: user, followable: my_draft)
+      follow = described_class.new(user: user, followable: my_draft)
       expect(follow).to be_valid
     end
 
     it "allows wine_manager to follow any review" do
-      follow = Follow.new(user: manager, followable: draft_review)
+      follow = described_class.new(user: manager, followable: draft_review)
       expect(follow).to be_valid
     end
   end
 
   describe "scopes" do
     before do
-      Follow.create!(user: user, followable: producer)
-      Follow.create!(user: user, followable: wine)
-      Follow.create!(user: user, followable: review)
-      Follow.create!(user: user, followable: article)
+      described_class.create!(user: user, followable: producer)
+      described_class.create!(user: user, followable: wine)
+      described_class.create!(user: user, followable: review)
+      described_class.create!(user: user, followable: article)
     end
 
     it ".for_type filters by followable_type" do
@@ -114,15 +114,15 @@ RSpec.describe Follow, type: :model do
 
   describe "cleanup on deletion" do
     it "destroys follows when user is destroyed" do
-      follow = Follow.create!(user: user, followable: producer)
+      follow = described_class.create!(user: user, followable: producer)
       user.destroy
-      expect(Follow.exists?(follow.id)).to be false
+      expect(described_class.exists?(follow.id)).to be false
     end
 
     it "destroys follows when followable is destroyed" do
-      follow = Follow.create!(user: user, followable: producer)
+      follow = described_class.create!(user: user, followable: producer)
       producer.destroy
-      expect(Follow.exists?(follow.id)).to be false
+      expect(described_class.exists?(follow.id)).to be false
     end
   end
 
@@ -132,10 +132,10 @@ RSpec.describe Follow, type: :model do
       user2 = User.create!(first_name: "Concurrent2", email: "concurrent2@example.com", password: "password123")
 
       threads = 2.times.map do |i|
-        Thread.new { Follow.create!(user: [ user1, user2 ][i], followable: producer) }
+        Thread.new { described_class.create!(user: [ user1, user2 ][i], followable: producer) }
       end
       results = threads.map(&:value)
-      successes = results.select { |r| r.is_a?(Follow) }
+      successes = results.select { |r| r.is_a?(described_class) }
       expect(successes.count).to eq(2)
     end
   end

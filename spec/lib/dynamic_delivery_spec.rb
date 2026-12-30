@@ -27,9 +27,7 @@ RSpec.describe DynamicDelivery do
 
   before do
     allow(ENV).to receive(:to_h).and_return(env)
-    allow(AppSetting).to receive(:mail_transport).and_return("auto")
-    allow(AppSetting).to receive(:brevo_api_key).and_return(nil)
-    allow(AppSetting).to receive(:resend_api_key).and_return(nil)
+    allow(AppSetting).to receive_messages(mail_transport: "auto", brevo_api_key: nil, resend_api_key: nil)
   end
 
   # --------------------------------------------------------------------------

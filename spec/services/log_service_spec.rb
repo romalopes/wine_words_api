@@ -8,7 +8,7 @@ RSpec.describe LogService do
 
   describe ".log" do
     it "creates a log record with the provided metadata" do
-      log = LogService.log(
+      log = described_class.log(
         description: 'Updated wine "Grange"',
         action: "update",
         user: user,
@@ -33,27 +33,27 @@ RSpec.describe LogService do
     end
 
     it "truncates values longer than the maximum length" do
-      log = LogService.log(description: "a" * 3000, action: "b" * 3000, user: user)
+      log = described_class.log(description: "a" * 3000, action: "b" * 3000, user: user)
 
       expect(log.description.length).to eq(LogService::MAX_TEXT_LENGTH)
       expect(log.action.length).to eq(LogService::MAX_TEXT_LENGTH)
     end
 
     it "stores a non-integer status as nil" do
-      log = LogService.log(description: "x", action: "create", status: "200")
+      log = described_class.log(description: "x", action: "create", status: "200")
 
       expect(log.status).to be_nil
     end
 
     it "supports anonymous operations (user: nil)" do
-      log = LogService.log(description: "System cleanup", action: "cleanup")
+      log = described_class.log(description: "System cleanup", action: "cleanup")
 
       expect(log.user).to be_nil
       expect(log).to be_persisted
     end
 
     it "attaches ActiveRecord objects with a label" do
-      log = LogService.log(
+      log = described_class.log(
         description: "Updated producer",
         action: "update",
         user: user,
@@ -67,7 +67,7 @@ RSpec.describe LogService do
     end
 
     it "attaches [type, id, label] triples for objects already deleted at log time" do
-      log = LogService.log(
+      log = described_class.log(
         description: "Deleted producer",
         action: "destroy",
         objects: [ [ "Producer", 424_242, "Old Producer" ] ]
@@ -82,7 +82,7 @@ RSpec.describe LogService do
     end
 
     it "skips invalid object entries without losing the log" do
-      log = LogService.log(
+      log = described_class.log(
         description: "Mixed",
         action: "update",
         objects: [ nil, "not-a-record", producer ]
@@ -97,7 +97,7 @@ RSpec.describe LogService do
       allow(Rails.logger).to receive(:error)
       allow(Log).to receive(:create!).and_raise(StandardError, "db down")
 
-      expect(LogService.log(description: "x", action: "create")).to be_nil
+      expect(described_class.log(description: "x", action: "create")).to be_nil
       expect(Rails.logger).to have_received(:error).with(/\[audit\] failed to write log/)
     end
   end

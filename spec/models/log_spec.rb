@@ -15,19 +15,19 @@ RSpec.describe Log, type: :model do
 
   describe "validations" do
     it "requires a description" do
-      log = Log.new(action: "create")
+      log = described_class.new(action: "create")
       expect(log).not_to be_valid
       expect(log.errors[:description]).to be_present
     end
 
     it "requires an action" do
-      log = Log.new(description: "Updated something")
+      log = described_class.new(description: "Updated something")
       expect(log).not_to be_valid
       expect(log.errors[:action]).to be_present
     end
 
     it "accepts a complete record" do
-      log = Log.new(
+      log = described_class.new(
         description: "User updated wine",
         action: "update",
         user: user
@@ -38,17 +38,17 @@ RSpec.describe Log, type: :model do
 
   describe "associations" do
     it "belongs to a user (optional)" do
-      log = Log.create!(description: "system event", action: "create")
+      log = described_class.create!(description: "system event", action: "create")
       expect(log.user).to be_nil
     end
 
     it "can belong to a user when one is provided" do
-      log = Log.create!(description: "user event", action: "create", user: user)
+      log = described_class.create!(description: "user event", action: "create", user: user)
       expect(log.user).to eq(user)
     end
 
     it "has many log_objects" do
-      log = Log.create!(description: "with objects", action: "create")
+      log = described_class.create!(description: "with objects", action: "create")
       log.log_objects.create!(
         object_type: "Wine",
         object_id: 1,
@@ -60,7 +60,7 @@ RSpec.describe Log, type: :model do
 
   describe "#object_labels" do
     it "returns an empty array when there are no log_objects" do
-      log = Log.create!(description: "no objects", action: "create")
+      log = described_class.create!(description: "no objects", action: "create")
       expect(log.object_labels).to be_empty
     end
 
@@ -70,7 +70,7 @@ RSpec.describe Log, type: :model do
         color: "Red",
         prompt: "x"
       )
-      log = Log.create!(description: "event", action: "create")
+      log = described_class.create!(description: "event", action: "create")
       log.log_objects.create!(
         object: wine,
         object_type: "Wine",
@@ -90,7 +90,7 @@ RSpec.describe Log, type: :model do
         color: "Red",
         prompt: "x"
       )
-      log = Log.create!(description: "no snapshot", action: "create")
+      log = described_class.create!(description: "no snapshot", action: "create")
       log.log_objects.create!(
         object: wine,
         object_type: "Wine",
@@ -106,14 +106,14 @@ RSpec.describe Log, type: :model do
         color: "Red",
         prompt: "x"
       )
-      log = Log.create!(description: "alive test", action: "create")
+      log = described_class.create!(description: "alive test", action: "create")
       log.log_objects.create!(
         object: wine,
         object_type: "Wine",
         object_id: wine.id,
         object_label: wine.name
       )
-      expect(log.object_labels.first[:alive]).to eq(true)
+      expect(log.object_labels.first[:alive]).to be(true)
     end
 
     it "sets alive to false when the referenced object has been deleted" do
@@ -122,7 +122,7 @@ RSpec.describe Log, type: :model do
         color: "Red",
         prompt: "x"
       )
-      log = Log.create!(description: "deleted object", action: "create")
+      log = described_class.create!(description: "deleted object", action: "create")
       log.log_objects.create!(
         object: wine,
         object_type: "Wine",
@@ -134,7 +134,7 @@ RSpec.describe Log, type: :model do
       wine.destroy!
 
       labels = log.reload.object_labels
-      expect(labels.first[:alive]).to eq(false)
+      expect(labels.first[:alive]).to be(false)
       # The label snapshot is still available even though the record is gone.
       expect(labels.first[:label]).to eq("To Be Deleted")
     end
@@ -142,7 +142,7 @@ RSpec.describe Log, type: :model do
 
   describe "attr_readonly fields" do
     it "does not update description when set to readonly" do
-      log = Log.create!(
+      log = described_class.create!(
         description: "original",
         action: "create",
         user: user
@@ -152,7 +152,7 @@ RSpec.describe Log, type: :model do
     end
 
     it "does not update action when set to readonly" do
-      log = Log.create!(
+      log = described_class.create!(
         description: "event",
         action: "create",
         user: user
@@ -162,7 +162,7 @@ RSpec.describe Log, type: :model do
     end
 
     it "does not update method when set to readonly" do
-      log = Log.create!(
+      log = described_class.create!(
         description: "event",
         action: "create",
         method: "GET",
@@ -173,7 +173,7 @@ RSpec.describe Log, type: :model do
     end
 
     it "does not update path when set to readonly" do
-      log = Log.create!(
+      log = described_class.create!(
         description: "event",
         action: "create",
         path: "/wines",
@@ -184,7 +184,7 @@ RSpec.describe Log, type: :model do
     end
 
     it "does not update status when set to readonly" do
-      log = Log.create!(
+      log = described_class.create!(
         description: "event",
         action: "create",
         status: 200,
@@ -195,7 +195,7 @@ RSpec.describe Log, type: :model do
     end
 
     it "does not update request_id when set to readonly" do
-      log = Log.create!(
+      log = described_class.create!(
         description: "event",
         action: "create",
         request_id: "req-123",
@@ -206,7 +206,7 @@ RSpec.describe Log, type: :model do
     end
 
     it "does not update ip_address when set to readonly" do
-      log = Log.create!(
+      log = described_class.create!(
         description: "event",
         action: "create",
         ip_address: "192.168.1.1",
@@ -217,7 +217,7 @@ RSpec.describe Log, type: :model do
     end
 
     it "does not update user_agent when set to readonly" do
-      log = Log.create!(
+      log = described_class.create!(
         description: "event",
         action: "create",
         user_agent: "Mozilla/5.0",
@@ -230,11 +230,11 @@ RSpec.describe Log, type: :model do
 
   describe "ordering" do
     it "sorts by created_at desc, then id desc as a tiebreaker" do
-      log1 = Log.create!(description: "first", action: "create", user: user)
-      log2 = Log.create!(description: "second", action: "create", user: user)
-      log3 = Log.create!(description: "third", action: "create", user: user)
+      log1 = described_class.create!(description: "first", action: "create", user: user)
+      log2 = described_class.create!(description: "second", action: "create", user: user)
+      log3 = described_class.create!(description: "third", action: "create", user: user)
 
-      ordered = Log.order(created_at: :desc, id: :desc).to_a
+      ordered = described_class.order(created_at: :desc, id: :desc).to_a
       expect(ordered).to eq([ log3, log2, log1 ])
     end
   end

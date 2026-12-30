@@ -15,18 +15,18 @@ RSpec.describe "current-role Pundit policies" do
   it "keeps catalogue writes unavailable to readers and available to wine managers" do
     category = Category.new(name: "Policy category")
 
-    expect(CategoryPolicy.new(reader, category).create?).to be_falsey
-    expect(CategoryPolicy.new(reviewer, category).create?).to be_truthy
-    expect(CategoryPolicy.new(editor, category).create?).to be_truthy
-    expect(CategoryPolicy.new(admin, category).create?).to be_truthy
+    expect(CategoryPolicy.new(reader, category)).not_to be_create
+    expect(CategoryPolicy.new(reviewer, category)).to be_create
+    expect(CategoryPolicy.new(editor, category)).to be_create
+    expect(CategoryPolicy.new(admin, category)).to be_create
   end
 
   it "keeps destructive wine actions restricted to catalogue managers" do
     wine = Wine.new(name: "Policy wine")
 
-    expect(WinePolicy.new(reviewer, wine).destroy?).to be_falsey
-    expect(WinePolicy.new(editor, wine).destroy?).to be_truthy
-    expect(WinePolicy.new(admin, wine).destroy?).to be_truthy
+    expect(WinePolicy.new(reviewer, wine)).not_to be_destroy
+    expect(WinePolicy.new(editor, wine)).to be_destroy
+    expect(WinePolicy.new(admin, wine)).to be_destroy
   end
 
   it "scopes wine packages to managers, reviewers, and recorders" do
@@ -44,13 +44,13 @@ RSpec.describe "current-role Pundit policies" do
     own = ArticleProject.create!(name: "Own project", created_by: reviewer)
     other = ArticleProject.create!(name: "Other project", created_by: reader)
 
-    expect(ArticleProjectPolicy.new(reviewer, own).update?).to be_truthy
-    expect(ArticleProjectPolicy.new(reviewer, other).update?).to be_falsey
-    expect(ArticleProjectPolicy.new(editor, other).update?).to be_truthy
+    expect(ArticleProjectPolicy.new(reviewer, own)).to be_update
+    expect(ArticleProjectPolicy.new(reviewer, other)).not_to be_update
+    expect(ArticleProjectPolicy.new(editor, other)).to be_update
   end
 
   it "uses the real admin role for administrative policy decisions" do
-    expect(AdministrationPolicy.new(reader, :administration).access?).to be_falsey
-    expect(AdministrationPolicy.new(admin, :administration).access?).to be_truthy
+    expect(AdministrationPolicy.new(reader, :administration)).not_to be_access
+    expect(AdministrationPolicy.new(admin, :administration)).to be_access
   end
 end

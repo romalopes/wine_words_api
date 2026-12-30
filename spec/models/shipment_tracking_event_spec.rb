@@ -19,38 +19,38 @@ RSpec.describe ShipmentTrackingEvent, type: :model do
 
   describe "validations and defaults" do
     it "requires a status" do
-      event = ShipmentTrackingEvent.new(wine_package: package)
+      event = described_class.new(wine_package: package)
 
       expect(event).not_to be_valid
       expect(event.errors[:status]).to be_present
     end
 
     it "requires a package" do
-      event = ShipmentTrackingEvent.new(status: "Departed")
+      event = described_class.new(status: "Departed")
 
       expect(event).not_to be_valid
       expect(event.errors[:wine_package]).to be_present
     end
 
     it "defaults the raw payload to an empty hash" do
-      event = ShipmentTrackingEvent.new(status: "Departed")
+      event = described_class.new(status: "Departed")
 
       expect(event.raw_data).to eq({})
     end
 
     it "keeps several events per package" do
-      ShipmentTrackingEvent.create!(wine_package: package, status: "Departed")
-      ShipmentTrackingEvent.create!(wine_package: package, status: "Arrived at depot")
+      described_class.create!(wine_package: package, status: "Departed")
+      described_class.create!(wine_package: package, status: "Arrived at depot")
 
       expect(package.shipment_tracking_events.count).to eq(2)
     end
 
     it "is destroyed with its package" do
-      event = ShipmentTrackingEvent.create!(wine_package: package, status: "Departed")
+      event = described_class.create!(wine_package: package, status: "Departed")
 
       package.destroy
 
-      expect(ShipmentTrackingEvent.exists?(event.id)).to be false
+      expect(described_class.exists?(event.id)).to be false
     end
   end
 
@@ -130,11 +130,11 @@ RSpec.describe ShipmentTrackingEvent, type: :model do
 
   describe "ordering" do
     it "lists events chronologically" do
-      latest = ShipmentTrackingEvent.create!(wine_package: package, status: "Delivered",
+      latest = described_class.create!(wine_package: package, status: "Delivered",
                                             event_at: 1.day.ago)
-      earliest = ShipmentTrackingEvent.create!(wine_package: package, status: "Departed",
+      earliest = described_class.create!(wine_package: package, status: "Departed",
                                               event_at: 3.days.ago)
-      middle = ShipmentTrackingEvent.create!(wine_package: package, status: "In transit",
+      middle = described_class.create!(wine_package: package, status: "In transit",
                                             event_at: 2.days.ago)
 
       expect(package.shipment_tracking_events.chronological.to_a)

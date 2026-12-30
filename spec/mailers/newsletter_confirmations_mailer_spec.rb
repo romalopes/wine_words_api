@@ -3,7 +3,7 @@ require "rails_helper"
 RSpec.describe NewsletterConfirmationsMailer, type: :mailer do
   let(:subscription) { NewsletterSubscription.create!(email: "test@example.com", source: "public_form", status: "pending") }
   let(:raw_token) { subscription.generate_confirmation_token! }
-  let(:mail) { NewsletterConfirmationsMailer.confirmation(subscription, raw_token) }
+  let(:mail) { described_class.confirmation(subscription, raw_token) }
   let(:frontend_url) { ENV["FRONTEND_URL"].presence || "http://localhost:5173" }
   let(:encoded_token) { ERB::Util.url_encode(raw_token) }
 

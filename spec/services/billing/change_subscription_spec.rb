@@ -55,8 +55,7 @@ RSpec.describe "Billing::ChangeSubscription" do
 
   before do
     load Rails.root.join("db/seeds/subscriptions.rb")
-    allow(Billing).to receive(:configured?).and_return(true)
-    allow(Billing).to receive(:adapter).and_return(provider)
+    allow(Billing).to receive_messages(configured?: true, adapter: provider)
     Billing::Providers.register(ChangeProvider)
   end
 

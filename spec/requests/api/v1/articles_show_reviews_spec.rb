@@ -91,7 +91,7 @@ RSpec.describe "Api::V1::Articles show reviews", type: :request do
 
       entry = JSON.parse(response.body)["reviews"].sole
       expect(entry["likes_count"]).to eq(1)
-      expect(entry["liked_by_current_user"]).to eq(false) # guest
+      expect(entry["liked_by_current_user"]).to be(false) # guest
       expect(entry).to include("images" => [], "primary_image" => nil)
     end
 
@@ -102,7 +102,7 @@ RSpec.describe "Api::V1::Articles show reviews", type: :request do
 
       get "/api/v1/articles/#{article.slug}"
 
-      expect(JSON.parse(response.body)["reviews"].sole["liked_by_current_user"]).to eq(true)
+      expect(JSON.parse(response.body)["reviews"].sole["liked_by_current_user"]).to be(true)
     end
 
     it "carries the per-link status so the page can hide unpublished links" do

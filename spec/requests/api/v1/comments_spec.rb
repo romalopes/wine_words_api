@@ -117,17 +117,17 @@ RSpec.describe "Api::V1::Comments", type: :request do
   end
 
   describe "wines" do
-    include_examples "a commentable endpoint",
+    it_behaves_like "a commentable endpoint",
                      ->(wine) { "/api/v1/wines/#{wine.slug}/comments" }, :wine
   end
 
   describe "reviews" do
-    include_examples "a commentable endpoint",
+    it_behaves_like "a commentable endpoint",
                      ->(review) { "/api/v1/reviews/#{review.slug}/comments" }, :review
   end
 
   describe "articles" do
-    include_examples "a commentable endpoint",
+    it_behaves_like "a commentable endpoint",
                      ->(article) { "/api/v1/articles/#{article.slug}/comments" }, :article
   end
 

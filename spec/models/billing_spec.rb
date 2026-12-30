@@ -8,7 +8,7 @@ RSpec.describe BillingCustomer, type: :model do
   before { Billing::Providers::Stripe }
 
   it "is valid with a user, provider and provider customer id" do
-    customer = BillingCustomer.create!(
+    customer = described_class.create!(
       user: user,
       provider: "stripe",
       provider_customer_id: "cus_123"
@@ -17,8 +17,8 @@ RSpec.describe BillingCustomer, type: :model do
   end
 
   it "enforces a unique provider customer id per provider" do
-    BillingCustomer.create!(user: user, provider: "stripe", provider_customer_id: "cus_123")
-    duplicate = BillingCustomer.new(
+    described_class.create!(user: user, provider: "stripe", provider_customer_id: "cus_123")
+    duplicate = described_class.new(
       user: User.create!(first_name: "Other", email: "other@example.com", password: "password123"),
       provider: "stripe",
       provider_customer_id: "cus_123"
@@ -27,8 +27,8 @@ RSpec.describe BillingCustomer, type: :model do
   end
 
   it "enforces one provider per user" do
-    BillingCustomer.create!(user: user, provider: "stripe", provider_customer_id: "cus_123")
-    duplicate = BillingCustomer.new(user: user, provider: "stripe", provider_customer_id: "cus_456")
+    described_class.create!(user: user, provider: "stripe", provider_customer_id: "cus_123")
+    duplicate = described_class.new(user: user, provider: "stripe", provider_customer_id: "cus_456")
     expect(duplicate).not_to be_valid
   end
 end
@@ -42,7 +42,7 @@ RSpec.describe SubscriptionBillingPrice, type: :model do
   before { Billing::Providers::Stripe }
 
   it "links a plan to a provider price with app-level fields" do
-    price = SubscriptionBillingPrice.create!(
+    price = described_class.create!(
       subscription: subscription,
       provider: "stripe",
       provider_product_id: "prod_123",
@@ -56,7 +56,7 @@ RSpec.describe SubscriptionBillingPrice, type: :model do
   end
 
   it "exposes a plan's billing price for a provider" do
-    SubscriptionBillingPrice.create!(
+    described_class.create!(
       subscription: subscription,
       provider: "stripe",
       provider_product_id: "prod_123",
@@ -71,13 +71,13 @@ RSpec.describe SubscriptionBillingPrice, type: :model do
   end
 
   it "enforces uniqueness of provider price id and of subscription+provider" do
-    SubscriptionBillingPrice.create!(
+    described_class.create!(
       subscription: subscription,
       provider: "stripe",
       provider_price_id: "price_123",
       amount_cents: 700
     )
-    dup_price = SubscriptionBillingPrice.new(
+    dup_price = described_class.new(
       subscription: subscription,
       provider: "stripe",
       provider_price_id: "price_321",
@@ -92,7 +92,7 @@ RSpec.describe BillingEvent, type: :model do
   before { Billing::Providers::Stripe }
 
   it "marks an event processed and is idempotent" do
-    event = BillingEvent.claim(
+    event = described_class.claim(
       provider: "stripe",
       provider_event_id: "evt_123",
       event_type: "invoice.paid",
@@ -103,14 +103,14 @@ RSpec.describe BillingEvent, type: :model do
 
     # Second claim returns nil (already processed)
     expect(
-      BillingEvent.claim(provider: "stripe", provider_event_id: "evt_123", event_type: "invoice.paid")
+      described_class.claim(provider: "stripe", provider_event_id: "evt_123", event_type: "invoice.paid")
     ).to be_nil
-    expect(BillingEvent.count).to eq(1)
+    expect(described_class.count).to eq(1)
   end
 
   it "enforces uniqueness of provider+event id" do
-    BillingEvent.create!(provider: "stripe", provider_event_id: "evt_1", event_type: "x")
-    duplicate = BillingEvent.new(provider: "stripe", provider_event_id: "evt_1", event_type: "x")
+    described_class.create!(provider: "stripe", provider_event_id: "evt_1", event_type: "x")
+    duplicate = described_class.new(provider: "stripe", provider_event_id: "evt_1", event_type: "x")
     expect(duplicate).not_to be_valid
   end
 end
@@ -118,7 +118,7 @@ end
 RSpec.describe User do
   describe "apply_subscription! with billing metadata" do
     let(:user) do
-      u = User.create!(first_name: "Bil", email: "bil@example.com", password: "password123")
+      u = described_class.create!(first_name: "Bil", email: "bil@example.com", password: "password123")
       u.roles << Role.find_or_create_by!(name: "Reviewer")
       u
     end

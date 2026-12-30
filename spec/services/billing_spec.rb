@@ -44,8 +44,7 @@ RSpec.describe "Billing layer" do
   let(:provider) { FakeBillingProvider.new }
 
   before do
-    allow(Billing).to receive(:configured?).and_return(true)
-    allow(Billing).to receive(:adapter).and_return(provider)
+    allow(Billing).to receive_messages(configured?: true, adapter: provider)
     # Register the fake provider so registry-based provider validation passes
     # (the fake adapter reports provider_key :stripe).
     Billing::Providers.register(FakeBillingProvider)

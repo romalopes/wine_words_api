@@ -28,53 +28,53 @@ RSpec.describe ShipmentTracking, type: :model do
 
   describe "validations and defaults" do
     it "defaults to the manual provider" do
-      tracking = ShipmentTracking.new(wine_package: package)
+      tracking = described_class.new(wine_package: package)
 
       expect(tracking.provider).to eq("manual")
       expect(tracking).to be_valid
     end
 
     it "requires a package" do
-      tracking = ShipmentTracking.new(carrier: "Aramex")
+      tracking = described_class.new(carrier: "Aramex")
 
       expect(tracking).not_to be_valid
       expect(tracking.errors[:wine_package]).to be_present
     end
 
     it "requires a provider" do
-      tracking = ShipmentTracking.new(wine_package: package, provider: nil)
+      tracking = described_class.new(wine_package: package, provider: nil)
 
       expect(tracking).not_to be_valid
       expect(tracking.errors[:provider]).to be_present
     end
 
     it "allows only one tracking row per package" do
-      ShipmentTracking.create!(wine_package: package, carrier: "Aramex", provider: "manual")
+      described_class.create!(wine_package: package, carrier: "Aramex", provider: "manual")
 
       expect do
-        ShipmentTracking.create!(wine_package: package, carrier: "Aramex", provider: "manual")
+        described_class.create!(wine_package: package, carrier: "Aramex", provider: "manual")
       end.to raise_error(ActiveRecord::RecordNotUnique)
     end
 
     it "is destroyed with its package" do
-      tracking = ShipmentTracking.create!(wine_package: package, provider: "manual")
+      tracking = described_class.create!(wine_package: package, provider: "manual")
 
       package.destroy
 
-      expect(ShipmentTracking.exists?(tracking.id)).to be false
+      expect(described_class.exists?(tracking.id)).to be false
     end
   end
 
   describe "provider resolution" do
     it "resolves the manual provider" do
-      tracking = ShipmentTracking.new(wine_package: package, provider: "manual")
+      tracking = described_class.new(wine_package: package, provider: "manual")
 
       expect(tracking.provider_impl).to be_a(TrackingProvider::Manual)
       expect(tracking.provider_impl.configured?).to be true
     end
 
     it "infers Australia Post from the carrier name" do
-      tracking = ShipmentTracking.create!(wine_package: package, carrier: "Australia Post",
+      tracking = described_class.create!(wine_package: package, carrier: "Australia Post",
                                           number: "AP1")
 
       expect(tracking.provider).to eq("australia_post")
@@ -82,13 +82,13 @@ RSpec.describe ShipmentTracking, type: :model do
     end
 
     it "leaves an unknown carrier on the manual provider" do
-      tracking = ShipmentTracking.create!(wine_package: package, carrier: "Aramex")
+      tracking = described_class.create!(wine_package: package, carrier: "Aramex")
 
       expect(tracking.provider).to eq("manual")
     end
 
     it "keeps an explicitly configured provider when the carrier looks like another" do
-      tracking = ShipmentTracking.create!(wine_package: package, carrier: "Aramex",
+      tracking = described_class.create!(wine_package: package, carrier: "Aramex",
                                           provider: "australia_post")
 
       expect(tracking.provider).to eq("australia_post")
@@ -97,13 +97,13 @@ RSpec.describe ShipmentTracking, type: :model do
 
   describe "#delivered?" do
     it "is false until the carrier reports delivery" do
-      tracking = ShipmentTracking.create!(wine_package: package, provider: "manual")
+      tracking = described_class.create!(wine_package: package, provider: "manual")
 
       expect(tracking.delivered?).to be false
     end
 
     it "is true once delivered_at is set" do
-      tracking = ShipmentTracking.create!(wine_package: package, provider: "manual",
+      tracking = described_class.create!(wine_package: package, provider: "manual",
                                           delivered_at: Time.current)
 
       expect(tracking.delivered?).to be true
@@ -112,7 +112,7 @@ RSpec.describe ShipmentTracking, type: :model do
 
   describe "#apply_result!" do
     let(:tracking) do
-      ShipmentTracking.create!(wine_package: package, carrier: "Aramex", number: "AR1",
+      described_class.create!(wine_package: package, carrier: "Aramex", number: "AR1",
                                provider: "manual", status: "In transit")
     end
 
@@ -193,7 +193,7 @@ RSpec.describe ShipmentTracking, type: :model do
 
   describe "#refresh!" do
     it "leaves manually maintained tracking untouched with the manual provider" do
-      tracking = ShipmentTracking.create!(wine_package: package, carrier: "Aramex",
+      tracking = described_class.create!(wine_package: package, carrier: "Aramex",
                                           number: "AR1", provider: "manual",
                                           status: "In transit")
 
@@ -209,7 +209,7 @@ RSpec.describe ShipmentTracking, type: :model do
       previous = ENV["AUSTRALIA_POST_API_KEY"]
       ENV.delete("AUSTRALIA_POST_API_KEY")
 
-      tracking = ShipmentTracking.create!(wine_package: package, carrier: "Australia Post",
+      tracking = described_class.create!(wine_package: package, carrier: "Australia Post",
                                           number: "AP9")
 
       tracking.refresh!
@@ -226,7 +226,7 @@ RSpec.describe ShipmentTracking, type: :model do
   describe "carrier delivery" do
     it "never marks the package as arrived" do
       arrived = create_package(status: "announced")
-      tracking = ShipmentTracking.create!(wine_package: arrived, carrier: "Aramex",
+      tracking = described_class.create!(wine_package: arrived, carrier: "Aramex",
                                           number: "AR1", provider: "manual")
 
       tracking.apply_result!({ status: "Delivered", delivered_at: Time.current })

@@ -28,21 +28,21 @@ RSpec.describe WinePackageEvent, type: :model do
 
   describe "validations" do
     it "requires an event type" do
-      event = WinePackageEvent.new(wine_package: create_package, occurred_at: Time.current)
+      event = described_class.new(wine_package: create_package, occurred_at: Time.current)
 
       expect(event).not_to be_valid
       expect(event.errors[:event_type]).to be_present
     end
 
     it "requires a package" do
-      event = WinePackageEvent.new(event_type: "submitted", occurred_at: Time.current)
+      event = described_class.new(event_type: "submitted", occurred_at: Time.current)
 
       expect(event).not_to be_valid
       expect(event.errors[:wine_package]).to be_present
     end
 
     it "defaults to shared visibility and current time when omitted" do
-      event = WinePackageEvent.new(
+      event = described_class.new(
         wine_package: create_package, event_type: "submitted", occurred_at: Time.current
       )
 
@@ -55,7 +55,7 @@ RSpec.describe WinePackageEvent, type: :model do
     it "creates the event and stores actor provenance" do
       package = create_package
 
-      event = WinePackageEvent.record!(
+      event = described_class.record!(
         wine_package: package, event_type: "submitted", actor: member,
         metadata: { "source" => "portal" }
       )
@@ -69,11 +69,11 @@ RSpec.describe WinePackageEvent, type: :model do
 
     it "is idempotent per idempotency_key" do
       package = create_package
-      first = WinePackageEvent.record!(
+      first = described_class.record!(
         wine_package: package, event_type: "accepted", actor: editor, idempotency_key: "evt-1"
       )
 
-      second = WinePackageEvent.record!(
+      second = described_class.record!(
         wine_package: package, event_type: "accepted", actor: editor, idempotency_key: "evt-1"
       )
 
@@ -84,17 +84,17 @@ RSpec.describe WinePackageEvent, type: :model do
     it "keeps different idempotency keys distinct" do
       package = create_package
 
-      WinePackageEvent.record!(wine_package: package, event_type: "accepted", actor: editor, idempotency_key: "evt-1")
-      WinePackageEvent.record!(wine_package: package, event_type: "accepted", actor: editor, idempotency_key: "evt-2")
+      described_class.record!(wine_package: package, event_type: "accepted", actor: editor, idempotency_key: "evt-1")
+      described_class.record!(wine_package: package, event_type: "accepted", actor: editor, idempotency_key: "evt-2")
 
       expect(package.wine_package_events.count).to eq(2)
     end
 
     it "always records when no idempotency key is given" do
       package = create_package
-      WinePackageEvent.record!(wine_package: package, event_type: "rejected")
+      described_class.record!(wine_package: package, event_type: "rejected")
 
-      WinePackageEvent.record!(wine_package: package, event_type: "rejected")
+      described_class.record!(wine_package: package, event_type: "rejected")
 
       expect(package.wine_package_events.count).to eq(2)
     end
@@ -102,7 +102,7 @@ RSpec.describe WinePackageEvent, type: :model do
     it "marks editorial decisions internal when asked" do
       package = create_package
 
-      event = WinePackageEvent.record!(
+      event = described_class.record!(
         wine_package: package, event_type: "accepted", actor: editor, visibility: "internal"
       )
 
@@ -113,10 +113,10 @@ RSpec.describe WinePackageEvent, type: :model do
   describe "ordering" do
     it "returns events oldest first" do
       package = create_package
-      first = WinePackageEvent.record!(
+      first = described_class.record!(
         wine_package: package, event_type: "submitted", actor: member, occurred_at: 2.hours.ago
       )
-      last = WinePackageEvent.record!(wine_package: package, event_type: "withdrawn", actor: member)
+      last = described_class.record!(wine_package: package, event_type: "withdrawn", actor: member)
 
       expect(package.wine_package_events.chronological).to eq([ first, last ])
     end
@@ -125,21 +125,21 @@ RSpec.describe WinePackageEvent, type: :model do
   describe "visibility" do
     it "shows shared events to every viewer who can see the package" do
       package = create_package
-      WinePackageEvent.record!(wine_package: package, event_type: "submitted", actor: member, visibility: "shared")
+      described_class.record!(wine_package: package, event_type: "submitted", actor: member, visibility: "shared")
 
       expect(package.wine_package_events.visible_to(false).count).to eq(1)
     end
 
     it "hides internal events from producer-side viewers" do
       package = create_package
-      WinePackageEvent.record!(wine_package: package, event_type: "accepted", actor: editor, visibility: "internal")
+      described_class.record!(wine_package: package, event_type: "accepted", actor: editor, visibility: "internal")
 
       expect(package.wine_package_events.visible_to(false).count).to eq(0)
     end
 
     it "shows internal events to editorial viewers" do
       package = create_package
-      WinePackageEvent.record!(wine_package: package, event_type: "accepted", actor: editor, visibility: "internal")
+      described_class.record!(wine_package: package, event_type: "accepted", actor: editor, visibility: "internal")
 
       expect(package.wine_package_events.visible_to(true).count).to eq(1)
     end

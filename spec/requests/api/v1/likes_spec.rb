@@ -76,17 +76,17 @@ RSpec.describe "Api::V1::Likes", type: :request do
   end
 
   describe "wines" do
-    include_examples "a likeable endpoint",
+    it_behaves_like "a likeable endpoint",
                      ->(wine) { "/api/v1/wines/#{wine.slug}/like" }, :wine
   end
 
   describe "reviews" do
-    include_examples "a likeable endpoint",
+    it_behaves_like "a likeable endpoint",
                      ->(review) { "/api/v1/reviews/#{review.slug}/like" }, :review
   end
 
   describe "articles" do
-    include_examples "a likeable endpoint",
+    it_behaves_like "a likeable endpoint",
                      ->(article) { "/api/v1/articles/#{article.slug}/like" }, :article
   end
 

@@ -44,7 +44,7 @@ RSpec.describe Notifications::ProcessEventJob, type: :job do
       described_class.perform_now(event.id)
 
       expect { described_class.perform_now(event.id) }
-        .not_to change { Notification.count }
+        .not_to change(Notification, :count)
     end
 
     it "records the failure so Active Job retries (retry_on swallows the error)" do

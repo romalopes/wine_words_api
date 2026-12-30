@@ -37,7 +37,7 @@ RSpec.describe WinePackage, type: :model do
 
   describe "defaults" do
     it "starts as a draft recorded manually" do
-      package = WinePackage.new(producer: producer)
+      package = described_class.new(producer: producer)
 
       expect(package.status).to eq("draft")
       expect(package.source).to eq("manual")

@@ -12,7 +12,7 @@ RSpec.describe Wine, type: :model do
   describe "#generate_slug callback" do
     context "when the name is blank" do
       it "leaves the slug nil (validation will reject the record)" do
-        wine = Wine.new(name: "", color: "Red", prompt: "x")
+        wine = described_class.new(name: "", color: "Red", prompt: "x")
         expect { wine.valid? }.not_to change { wine.slug }
         expect(wine.slug).to be_nil
       end
@@ -20,7 +20,7 @@ RSpec.describe Wine, type: :model do
 
     context "when the name is provided and the slug is blank" do
       it "parameterizes the name into the slug" do
-        wine = Wine.create!(
+        wine = described_class.create!(
           name: "Penfolds Bin 389",
           color: "Red",
           prompt: "x",
@@ -29,7 +29,7 @@ RSpec.describe Wine, type: :model do
       end
 
       it "strips punctuation and downcases" do
-        wine = Wine.create!(
+        wine = described_class.create!(
           name: "Château d'Yquem!",
           color: "Dessert",
           prompt: "x",
@@ -40,7 +40,7 @@ RSpec.describe Wine, type: :model do
       end
 
       it "collapses runs of non-alphanumerics into single dashes" do
-        wine = Wine.create!(
+        wine = described_class.create!(
           name: "Foo  --  Bar   Baz",
           color: "Red",
           prompt: "x",
@@ -51,7 +51,7 @@ RSpec.describe Wine, type: :model do
 
     context "when the caller has already set a slug" do
       it "does not overwrite the explicit slug" do
-        wine = Wine.create!(
+        wine = described_class.create!(
           slug: "custom-slug",
           name: "Some Wine",
           color: "Red",
@@ -63,13 +63,13 @@ RSpec.describe Wine, type: :model do
 
     context "when the desired slug is already taken by another wine" do
       it "appends a numeric suffix to disambiguate" do
-        Wine.create!(
+        described_class.create!(
           slug: "shared",
           name: "First Wine",
           color: "Red",
           prompt: "x",
         )
-        second = Wine.create!(
+        second = described_class.create!(
           name: "Shared",
           color: "Red",
           prompt: "x",
@@ -78,10 +78,10 @@ RSpec.describe Wine, type: :model do
       end
 
       it "increments the suffix until a free slug is found" do
-        Wine.create!(slug: "crowded", name: "A", color: "Red", prompt: "x")
-        Wine.create!(slug: "crowded-2", name: "B", color: "Red", prompt: "x")
-        Wine.create!(slug: "crowded-3", name: "C", color: "Red", prompt: "x")
-        fourth = Wine.create!(name: "Crowded", color: "Red", prompt: "x")
+        described_class.create!(slug: "crowded", name: "A", color: "Red", prompt: "x")
+        described_class.create!(slug: "crowded-2", name: "B", color: "Red", prompt: "x")
+        described_class.create!(slug: "crowded-3", name: "C", color: "Red", prompt: "x")
+        fourth = described_class.create!(name: "Crowded", color: "Red", prompt: "x")
         expect(fourth.slug).to eq("crowded-4")
       end
 
@@ -107,11 +107,11 @@ RSpec.describe Wine, type: :model do
   describe "volume selection" do
     it "exposes 750ml as the default volume" do
       expect(Wine::DEFAULT_VOLUME).to eq(750)
-      expect(Wine.volume_values).to include(750)
+      expect(described_class.volume_values).to include(750)
     end
 
     it "accepts every known bottle size" do
-      Wine.volume_values.each do |ml|
+      described_class.volume_values.each do |ml|
         expect(wine).to be_valid
       end
     end
@@ -137,19 +137,19 @@ RSpec.describe Wine, type: :model do
 
   describe "required defaults" do
     it "defaults colour to 'White'" do
-      expect(Wine.new.color).to eq("White")
+      expect(described_class.new.color).to eq("White")
     end
 
     it "defaults closure to 'Cork'" do
-      expect(Wine.new.closure).to eq("Cork")
+      expect(described_class.new.closure).to eq("Cork")
     end
 
     it "defaults alcohol_percentage to 13.5" do
-      expect(Wine.new.alcohol_percentage.to_f).to eq(13.5)
+      expect(described_class.new.alcohol_percentage.to_f).to eq(13.5)
     end
 
     it "defaults volume_ml to 750" do
-      expect(Wine.new.volume_ml).to eq(750)
+      expect(described_class.new.volume_ml).to eq(750)
     end
 
     it "rejects an invalid closure" do
@@ -179,7 +179,7 @@ RSpec.describe Wine, type: :model do
       profile.wine_profile_taste_parameters.create!(taste_parameter: acidity, score: 4)
       profile.wine_profile_taste_parameters.create!(taste_parameter: body_parameter, score: 2)
 
-      wine = Wine.create!(name: "Penfolds Pinot Noir", color: "Red", producer: producer)
+      wine = described_class.create!(name: "Penfolds Pinot Noir", color: "Red", producer: producer)
 
       expect(wine.wine_profile).to eq(profile)
       expect(wine.wine_taste_parameters.count).to eq(2)
@@ -192,7 +192,7 @@ RSpec.describe Wine, type: :model do
       gsm.wine_profile_taste_parameters.create!(taste_parameter: acidity, score: 3)
       AutoAssignHelpers.make_profile("Riesling")
 
-      wine = Wine.create!(name: "Barossa Blend", color: "Red", producer: producer,
+      wine = described_class.create!(name: "Barossa Blend", color: "Red", producer: producer,
                           grape_ids: gsm.wine_profile_grapes.pluck(:grape_id))
 
       expect(wine.wine_profile).to eq(gsm)
@@ -201,7 +201,7 @@ RSpec.describe Wine, type: :model do
     end
 
     it "leaves the wine untouched when no profile matches" do
-      wine = Wine.create!(name: "Mysterious New Cuvée", color: "Red", producer: producer)
+      wine = described_class.create!(name: "Mysterious New Cuvée", color: "Red", producer: producer)
 
       expect(wine.wine_profile).to be_nil
       expect(wine.wine_taste_parameters).to be_empty
@@ -211,7 +211,7 @@ RSpec.describe Wine, type: :model do
       profile = AutoAssignHelpers.make_profile("Pinot Noir")
       profile.wine_profile_taste_parameters.create!(taste_parameter: acidity, score: 4)
 
-      wine = Wine.create!(name: "Explicit Pinot Noir", color: "Red", producer: producer,
+      wine = described_class.create!(name: "Explicit Pinot Noir", color: "Red", producer: producer,
                           wine_profile_id: profile.id)
 
       expect(wine.wine_profile).to eq(profile)
@@ -222,7 +222,7 @@ RSpec.describe Wine, type: :model do
       profile = AutoAssignHelpers.make_profile("Pinot Noir")
       profile.wine_profile_taste_parameters.create!(taste_parameter: acidity, score: 4)
 
-      wine = Wine.create!(name: "Existing Pinot Noir", color: "Red", producer: producer,
+      wine = described_class.create!(name: "Existing Pinot Noir", color: "Red", producer: producer,
                           wine_taste_parameters_attributes: [ { taste_parameter_id: acidity.id, score: 1 } ])
 
       expect(wine.wine_profile).to be_nil
