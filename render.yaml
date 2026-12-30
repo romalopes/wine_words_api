@@ -51,6 +51,12 @@ services:
         value: "true"
       - key: RAILS_LOG_TO_STDOUT
         value: "true"
+      # One JSON line per process per interval (seconds) with that process's RSS
+      # and GC counters — Puma here, plus every Solid Queue process forked from
+      # it. The evidence needed to tell an OOM restart from a deploy; unset
+      # disables it. See Diagnostics::ProcessSampler.
+      - key: RSS_SAMPLER_INTERVAL
+        value: "60"
       # No explicit PORT: Render injects it, and Thruster overrides PORT to
       # TARGET_PORT (3000) for the child Puma process it spawns.
       - key: WEB_CONCURRENCY
@@ -121,6 +127,9 @@ services:
         value: "1" # number of Solid Queue worker processes
       - key: RAILS_MAX_THREADS
         value: "3"
+      # Same per-process memory line as the web service (see above).
+      - key: RSS_SAMPLER_INTERVAL
+        value: "60"
     releaseCommand: "bin/rails db:prepare"
     # The worker process is Solid Queue's supervisor. It dispatches jobs
     # from the queue table and runs them. `bin/jobs` is a thin wrapper

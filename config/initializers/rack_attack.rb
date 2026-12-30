@@ -69,9 +69,23 @@ class Rack::Attack
       req.ip if req.path == "/api/v1/auth/sign_up" && req.post?
     end
 
-    # Cache store defaults to memory; Solid Cache (SQL-backed) works too.
-    # Configure explicitly so throttles share state across processes.
-    Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
+    # Cache store: bounded memory by default. An unsized MemoryStore keeps a
+    # per-IP counter for every throttled path for the life of the process (each
+    # key is written once and never read again, so nothing prunes it) — slow,
+    # unbounded growth in the web process. 16 MB is far more than the counters
+    # need, and MemoryStore prunes once the cap is reached.
+    #
+    # The counters are per-process, which is correct while the service runs a
+    # single Puma process (WEB_CONCURRENCY=1 → Puma "single mode"). Set
+    # RACK_ATTACK_STORE=rails_cache to share them through Solid Cache when the
+    # app scales horizontally — that costs a DB round trip per throttled
+    # request, which is why it is not the default.
+    Rack::Attack.cache.store =
+      if ENV["RACK_ATTACK_STORE"].to_s.strip.casecmp("rails_cache").zero?
+        Rails.cache
+      else
+        ActiveSupport::Cache::MemoryStore.new(size: 16.megabytes)
+      end
   end
 end
 

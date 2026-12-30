@@ -2,6 +2,15 @@ class Api::V1::WinesController < ApplicationController
   include Pundit::Authorization
   audit_actions :create, :update, :destroy
 
+  # The columns WineListSerializer actually reads. Selecting them explicitly
+  # keeps `wines.prompt` (a text column holding the LLM prompt) and the other
+  # unused columns out of every list response and out of Ruby memory — the
+  # grouped/index/advanced_search payloads all render the same lean card.
+  LIST_SELECT = [
+    "wines.id", "wines.slug", "wines.name", "wines.color",
+    "wines.sparkling", "wines.likes_count", "wines.producer_id"
+  ].join(", ").freeze
+
   def log_description
     "#{audit_verb} wine \"#{@wine.name}\""
   end
@@ -17,7 +26,8 @@ class Api::V1::WinesController < ApplicationController
   skip_before_action :authenticate_user!, only: [ :index, :show, :search, :advanced_search ]
 
   def index
-    wines = Wine.eager_load(:producer)
+    wines = Wine.select(LIST_SELECT)
+                .eager_load(:producer)
                 .preload(:grapes, :regions, :categories,
                          wine_taste_parameters: :taste_parameter,
                          images: { file_attachment: :blob })
@@ -81,7 +91,8 @@ class Api::V1::WinesController < ApplicationController
 
     wine_ids = rows.map(&:id).uniq
     wines_by_id = Wine.where(id: wine_ids)
-                      .select("wines.*", "(SELECT COUNT(*) FROM vintages WHERE vintages.wine_id = wines.id) AS list_vintages_count")
+                      .select(LIST_SELECT,
+                              "(SELECT COUNT(*) FROM vintages WHERE vintages.wine_id = wines.id) AS list_vintages_count")
                       .eager_load(:producer).preload(:grapes, :regions, :categories)
                       .index_by(&:id)
     # Join image metadata separately so it does not multiply grape/region rows.
@@ -136,9 +147,11 @@ class Api::V1::WinesController < ApplicationController
   # See Wine.advanced_search for the query construction (EXISTS-based,
   # index-friendly, no row duplication).
   def advanced_search
-    wines = Wine.eager_load(:producer).preload(:grapes, :regions, :categories,
-                                               wine_taste_parameters: :taste_parameter,
-                                               images: { file_attachment: :blob })
+    wines = Wine.select(LIST_SELECT)
+                .eager_load(:producer)
+                .preload(:grapes, :regions, :categories,
+                         wine_taste_parameters: :taste_parameter,
+                         images: { file_attachment: :blob })
                 .advanced_search(advanced_search_filters)
                 .order(:name)
 

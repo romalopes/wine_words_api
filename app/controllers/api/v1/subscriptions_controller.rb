@@ -87,9 +87,22 @@ class Api::V1::SubscriptionsController < ApplicationController
       monthly_price_cents: sub.monthly_price_cents,
       yearly_price_cents: sub.yearly_price_cents,
       currency: sub.currency,
-      features: sub.subscription_subscription_features.order(:position).map do |ssf|
+      features: ordered_features(sub).map do |ssf|
         { id: ssf.subscription_feature_id, name: ssf.subscription_feature.name, position: ssf.position }
       end
     }
+  end
+
+  # `sub.subscription_subscription_features.order(:position)` bypasses the
+  # preload the controller sets up (`includes(subscription_subscription_features:
+  # :subscription_feature)`): chaining a scope onto a loaded association runs a
+  # fresh statement per plan, and because those rows are new objects each
+  # `ssf.subscription_feature` is another query — 19 queries for the 5 seeded
+  # plans in the production log. When the association is loaded, sorting the
+  # rows in Ruby gives the same `position` order without the round trip
+  # (the same trade-off as ImageAttributes#ordered_images).
+  def ordered_features(sub)
+    rows = sub.subscription_subscription_features
+    rows.loaded? ? rows.sort_by(&:position) : rows.order(:position)
   end
 end

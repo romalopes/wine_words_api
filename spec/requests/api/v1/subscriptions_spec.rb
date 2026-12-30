@@ -50,6 +50,27 @@ RSpec.describe "Api::V1::Subscriptions", type: :request do
       expect(response).to have_http_status(:ok)
       expect(JSON.parse(response.body).map { |s| s["name"] }).to include("Consumer")
     end
+
+    it "loads every plan's features in one batch, ordered by position" do
+      # Regression guard for the production log: `.order(:position)` on the
+      # association bypassed the preload and issued one
+      # `subscription_subscription_features WHERE subscription_id = $1` per plan
+      # plus one `subscription_features WHERE id = $1 LIMIT 1` per feature
+      # (19 queries for the 5 seeded plans).
+      queries = []
+      callback = ->(*args) { queries << args.last[:sql] unless args.last[:cached] }
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+        get "/api/v1/subscriptions"
+      end
+
+      expect(response).to have_http_status(:ok)
+      body = JSON.parse(response.body)
+      consumer = body.find { |s| s["name"] == "Consumer" }
+      positions = consumer["features"].map { |f| f["position"] }
+      expect(positions).to eq(positions.sort)
+      expect(queries.grep(/FROM "subscription_subscription_features"/).size).to eq(1)
+      expect(queries.grep(/FROM "subscription_features"/).size).to eq(1)
+    end
   end
 
   describe "creation / update (admin only)" do

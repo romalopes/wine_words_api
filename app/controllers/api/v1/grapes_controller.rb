@@ -165,7 +165,7 @@ class Api::V1::GrapesController < ApplicationController
     # counts they replace.
     data["wines_count"] = wine_counts || grape.wines.size
     data["producers_count"] = producer_counts || grape.producers.size
-    data["regions"] = grape.regions.order(:name).map do |region|
+    data["regions"] = ordered_regions(grape).map do |region|
       { id: region.id, name: region.name, slug: region.slug }
     end
     # Wines are NOT embedded here. The React grape screens fetch them
@@ -174,5 +174,17 @@ class Api::V1::GrapesController < ApplicationController
     # used to cost one query per image/category/vintage-count (2195 queries
     # and a 179 s response for chardonnay) for data no client reads.
     data
+  end
+
+  # `grape.regions.order(:name)` ignores the preloaded collection: chaining a
+  # scope onto a loaded association runs a fresh statement, which is one query
+  # per grape on the list path (20 grapes = 20 `Region Load ... INNER JOIN
+  # grape_regions` statements, 1–108 ms each in production). When the
+  # association *is* loaded, sorting the rows in Ruby gives the same `name`
+  # order without the round trip — the same trade-off as
+  # ImageAttributes#ordered_images.
+  def ordered_regions(grape)
+    regions = grape.regions
+    regions.loaded? ? regions.sort_by(&:name) : regions.order(:name)
   end
 end

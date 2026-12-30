@@ -53,6 +53,15 @@ module Diagnostics
       new(**options).report
     end
 
+    # Classifies a command line (or `$0` procline) into one of the process
+    # kinds above. Shared with Diagnostics::ProcessSampler, which labels its
+    # own process from `$0` the same way.
+    def self.kind_from_cmdline(cmdline)
+      return nil if cmdline.blank?
+
+      CMDLINE_KINDS.find { |pattern, _kind| cmdline.match?(pattern) }&.last
+    end
+
     def initialize(proc_root: PROC_ROOT, hostname: Socket.gethostname, current_pid: Process.pid)
       @proc_root = proc_root
       @hostname = hostname
@@ -122,9 +131,7 @@ module Diagnostics
     end
 
     def kind_from_cmdline(cmdline)
-      return nil if cmdline.blank?
-
-      CMDLINE_KINDS.find { |pattern, _kind| cmdline.match?(pattern) }&.last
+      self.class.kind_from_cmdline(cmdline)
     end
 
     # --- Solid Queue registry (authoritative kinds + pids for this host) ----
@@ -167,7 +174,7 @@ module Diagnostics
     end
 
     def mb(rss_kb)
-      rss_kb ? (rss_kb / 1024.0).round(1) : nil
+      Memory.mb(rss_kb)
     end
 
     # Only reached when the table lookup missed the current process entirely
@@ -183,21 +190,7 @@ module Diagnostics
     # (`heap_live_slots` growth is what precedes an OOM restart). `time` is
     # total GC time in milliseconds, the same counter Rails prints as "GC: x ms".
     def gc_stats
-      stat = GC.stat
-      {
-        count: stat[:count],
-        minor_gc_count: stat[:minor_gc_count],
-        major_gc_count: stat[:major_gc_count],
-        heap_live_slots: stat[:heap_live_slots],
-        heap_free_slots: stat[:heap_free_slots],
-        heap_allocated_pages: stat[:heap_allocated_pages],
-        total_allocated_objects: stat[:total_allocated_objects],
-        total_freed_objects: stat[:total_freed_objects],
-        malloc_increase_bytes: stat[:malloc_increase_bytes],
-        time_ms: stat[:time]
-      }
-    rescue StandardError
-      {}
+      Memory.gc_stats
     end
   end
 end

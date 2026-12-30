@@ -40,6 +40,25 @@ RSpec.describe "Wine list query efficiency", type: :request do
     expect(queries.grep(/\ASELECT/i).size).to eq(7)
   end
 
+  it "selects only the card columns so the prompt text is never loaded" do
+    wine = make_wine("Prompted Wine")
+    wine.update!(prompt: "A long cellar note that list cards never render")
+
+    grouped_queries = capture_queries("/api/v1/wines/grouped")
+    grouped_card = JSON.parse(response.body).first.fetch("wines").first
+    list_queries = capture_queries("/api/v1/wines")
+    list_card = JSON.parse(response.body).first
+
+    expect(grouped_card).to include("name" => "Prompted Wine", "slug" => wine.slug,
+                                    "vintages_count" => 0)
+    expect(list_card).to include("name" => "Prompted Wine", "slug" => wine.slug)
+    expect(list_card["parameters"]).to eq([])
+    expect(grouped_queries.grep(/wines"\."prompt"/)).to be_empty
+    expect(list_queries.grep(/wines"\."prompt"/)).to be_empty
+    expect(grouped_queries.grep(/SELECT "wines"\.\*/)).to be_empty
+    expect(list_queries.grep(/SELECT "wines"\.\*/)).to be_empty
+  end
+
   it "omits taste parameters from grouped cards without querying them" do
     acidity = make_taste_parameter("acidity", "Acidity")
     body = make_taste_parameter("body", "Body")

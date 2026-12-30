@@ -134,5 +134,29 @@ RSpec.describe "Api::V1::Grapes", type: :request do
       get "/api/v1/grapes", params: { q: "_", page: 1, per_page: 20 }
       expect(JSON.parse(response.body)["total_count"]).to eq(0)
     end
+
+    it "loads the regions of the whole page in one batch" do
+      # `grape.regions.order(:name)` used to bypass the preload and fire one
+      # `Region Load ... INNER JOIN grape_regions` per grape (20 in the
+      # production log). The list must stay at one query for the page.
+      3.times do |i|
+        grape = Grape.create!(name: "Regioned Grape #{i}")
+        country = Country.create!(name: "Regioned Country #{i}", code: "R#{('A'.ord + i).chr}")
+        region = Region.create!(name: "Regioned Region #{i}", country: country)
+        grape.regions << region
+      end
+
+      queries = []
+      callback = ->(*args) { queries << args.last[:sql] unless args.last[:cached] }
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+        get "/api/v1/grapes", params: { page: 1, per_page: 20 }
+      end
+
+      expect(response).to have_http_status(:ok)
+      items = JSON.parse(response.body)["items"]
+      expect(items.map { |g| g["regions"].map { |r| r["name"] } }.flatten)
+        .to include("Regioned Region 0", "Regioned Region 1", "Regioned Region 2")
+      expect(queries.grep(/FROM "regions" INNER JOIN "grape_regions"/)).to be_empty
+    end
   end
 end
