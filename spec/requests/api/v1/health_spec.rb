@@ -200,7 +200,11 @@ RSpec.describe "Api::V1::Health", type: :request do
       end
 
       it "reports an error status when the database is down" do
-        allow(ActiveRecord::Base).to receive(:connection_pool).and_raise(ActiveRecord::ConnectionNotEstablished)
+        # The admin is signed in via the real DB, so the outage must be
+        # simulated at the controller's health check, not at the connection.
+        # rubocop:disable RSpec/AnyInstance -- stubbing the controller's own health probe; a connection-level stub would break admin auth
+        allow_any_instance_of(Api::V1::HealthController).to receive(:database_connected?).and_return(false)
+        # rubocop:enable RSpec/AnyInstance
         get "/api/v1/health/detailed"
         expect(response).to have_http_status(:service_unavailable)
         body = JSON.parse(response.body)
@@ -213,7 +217,9 @@ RSpec.describe "Api::V1::Health", type: :request do
         # admins can still see server/endpoint info even when the DB is gone.
         # The headline status flips to 503 (DB is the headline check), but the
         # body should still serialize the new sections without 500ing.
-        allow(ActiveRecord::Base).to receive(:connection_pool).and_raise(ActiveRecord::ConnectionNotEstablished)
+        # rubocop:disable RSpec/AnyInstance -- stubbing the controller's own health probe; a connection-level stub would break admin auth
+        allow_any_instance_of(Api::V1::HealthController).to receive(:database_connected?).and_return(false)
+        # rubocop:enable RSpec/AnyInstance
         allow(ActiveRecord::Base).to receive(:connection_db_config).and_raise(StandardError, "boom")
         get "/api/v1/health/detailed"
         expect(response).to have_http_status(:service_unavailable)

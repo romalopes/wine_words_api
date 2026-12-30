@@ -12,6 +12,14 @@ RSpec.describe "Billing::Providers::Stripe change/preview", type: :model do
 
   let(:period_end) { 1.year.from_now.change(usec: 0) }
   let(:period_start) { Time.current.change(usec: 0) }
+  # Minimal double of a Stripe::Subscription as returned by retrieve().
+  let(:stripe_subscription) do
+    price = Struct.new(:id).new("price_trade")
+    item = Struct.new(:id, :price, :quantity, :current_period_start, :current_period_end)
+                 .new("si_1", price, 1, period_start.to_i, period_end.to_i)
+    Struct.new(:id, :customer, :status, :items)
+          .new("sub_123", "cus_123", "active", Struct.new(:data).new([ item ]))
+  end
   # The upcoming invoice preview: a single proration line.
   let(:preview_invoice) do
     lines = double("Lines", data: [ proration_line_double(8_500, proration: true) ])
