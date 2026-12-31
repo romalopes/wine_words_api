@@ -51,11 +51,15 @@ services:
         value: "true"
       - key: RAILS_LOG_TO_STDOUT
         value: "true"
-      # One JSON line per process per interval (seconds) with that process's RSS
-      # and GC counters — Puma here, plus every Solid Queue process forked from
-      # it. The evidence needed to tell an OOM restart from a deploy; unset
-      # disables it. See Diagnostics::ProcessSampler.
-      - key: RSS_SAMPLER_INTERVAL
+      # Issue #222 — free production memory monitoring (docs/production_memory_monitoring.md).
+      # Every interval each Ruby process logs its own RSS and GC counters
+      # ("event":"process_memory") and the container logs every process's RSS
+      # plus the Solid Queue depth ("event":"container_memory") — the evidence
+      # needed to tell an OOM restart from a deploy. "false" disables it; the
+      # pre-#222 RSS_SAMPLER_INTERVAL is still honoured when these are unset.
+      - key: MEMORY_MONITORING_ENABLED
+        value: "true"
+      - key: MEMORY_MONITORING_INTERVAL
         value: "60"
       # No explicit PORT: Render injects it, and Thruster overrides PORT to
       # TARGET_PORT (3000) for the child Puma process it spawns.
@@ -142,17 +146,24 @@ services:
       # ignored in this mode.
       - key: SOLID_QUEUE_SUPERVISOR_MODE
         value: "async"
-      # One JSON line per job that ran longer than this (ms) — duration, RSS and
-      # GC counters at completion (see config/initializers/slow_job_logger.rb).
-      # 0 disables.
-      - key: SLOW_JOB_LOG_MS
+      # One JSON line per Active Job with RSS/heap/GC before and after the run
+      # ("event":"job_memory", issue #222 — docs/production_memory_monitoring.md).
+      # Only jobs slower than this many milliseconds are logged; 0 logs every
+      # job (the analytics beacon is the noisiest one), "off" disables job
+      # lines. This supersedes the pre-#222 slow_job line, whose SLOW_JOB_LOG_MS
+      # variable is still honoured as a fallback.
+      - key: MEMORY_MONITORING_JOB_LOG_MS
         value: "1000"
       - key: JOB_CONCURRENCY
         value: "1" # number of Solid Queue worker processes
       - key: RAILS_MAX_THREADS
         value: "3"
-      # Same per-process memory line as the web service (see above).
-      - key: RSS_SAMPLER_INTERVAL
+      # Same memory monitoring as the web service (see above): the worker is a
+      # single Ruby process in async supervisor mode, so its own
+      # process_memory line is the whole container.
+      - key: MEMORY_MONITORING_ENABLED
+        value: "true"
+      - key: MEMORY_MONITORING_INTERVAL
         value: "60"
     releaseCommand: "bin/rails db:prepare"
     # The worker process is Solid Queue's supervisor. It dispatches jobs

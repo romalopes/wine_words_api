@@ -16,17 +16,30 @@
 #     for Supervisor / Dispatcher / Worker / Scheduler.
 #   * Puma is the process answering the request (`Process.pid`).
 #   * a scan of /proc (or `ps`, where /proc does not exist — macOS dev) supplies
-#     RSS / thread counts and classifies everything else by command line.
+#     RSS / thread counts / start time and classifies everything else by
+#     command line.
 #
 # GC statistics are per-process by construction: `GC.stat` can only be read by
 # the process that calls it, so they are reported for the current process
 # (Puma) only. The other processes report memory only.
 #
 # The report never contains command lines, file paths, environment variables or
-# credentials — only PIDs, kinds, RSS and GC counters.
+# credentials — only PIDs, names, kinds, RSS and GC counters.
+require "etc"
+
 module Diagnostics
   class Processes
     PROC_ROOT = "/proc".freeze
+
+    # /proc/<pid>/stat reports the start time in clock ticks since boot
+    # (field 22), measured against /proc/uptime. sysconf(_SC_CLK_TCK) is 100 on
+    # every mainstream Linux; the rescue keeps the report working where the
+    # constant or the call does not exist (macOS dev, which has no /proc).
+    CLK_TCK = begin
+      Etc.sysconf(Etc::SC_CLK_TCK) || 100
+    rescue StandardError
+      100
+    end
 
     # Solid Queue's registered `kind` values → the labels used in the report.
     REGISTERED_KINDS = {
@@ -36,17 +49,30 @@ module Diagnostics
       "Scheduler" => "solid_queue_scheduler"
     }.freeze
 
+    # The kinds that are Ruby processes of this application: they run the
+    # memory sampler and can read their own GC counters.
+    RUBY_KINDS = %w[
+      puma solid_queue_supervisor solid_queue_dispatcher solid_queue_worker
+      solid_queue_scheduler ruby_other
+    ].freeze
+
     # Fallback classification from the command line. Solid Queue sets `$0` to
     # "solid-queue-<kind>(<version>): …" (solid_queue/processes/procline.rb), and
     # the Render web service runs Thruster in front of Puma
     # (Dockerfile CMD: ./bin/thrust ./bin/rails server).
+    #
+    # `ruby_other` (issue #222) covers every other process running this app's
+    # Ruby — a release-phase `bin/rails db:prepare`, `rails runner`, a console.
+    # It is matched last so the specific kinds above always win, and it is
+    # narrow enough that an unrelated command is still reported as kind nil.
     CMDLINE_KINDS = [
       [ /solid-queue-supervisor/, "solid_queue_supervisor" ],
       [ /solid-queue-dispatcher/, "solid_queue_dispatcher" ],
       [ /solid-queue-worker/, "solid_queue_worker" ],
       [ /solid-queue-scheduler/, "solid_queue_scheduler" ],
       [ /thrust/, "thruster" ],
-      [ /puma/, "puma" ]
+      [ /puma/, "puma" ],
+      [ /\bruby\b|\bbundle\b|bin\/rails|bin\/jobs|\brake\b|\birb\b|\bpry\b/, "ruby_other" ]
     ].freeze
 
     def self.report(**options)
@@ -60,6 +86,34 @@ module Diagnostics
       return nil if cmdline.blank?
 
       CMDLINE_KINDS.find { |pattern, _kind| cmdline.match?(pattern) }&.last
+    end
+
+    # Classification of the process that calls this. `$0` is rewritten by Puma
+    # and Solid Queue, so it is exactly what CMDLINE_KINDS matches on — no /proc
+    # read needed.
+    def self.current_kind
+      kind_from_cmdline([ $0, *ARGV ].join(" "))
+    rescue StandardError
+      nil
+    end
+
+    # `ps` reports uptime as etime, "[[dd-]hh:]mm:ss" — only used where /proc
+    # does not exist (macOS development).
+    def self.uptime_from_etime(etime)
+      return nil if etime.blank?
+
+      if etime.to_s.include?("-")
+        days, clock = etime.to_s.split("-", 2)
+      else
+        days = nil
+        clock = etime.to_s
+      end
+
+      parts = clock.split(":").map(&:to_i)
+      seconds = parts.reverse.each_with_index.sum { |value, index| value * (60**index) }
+      days ? (days.to_i * 86_400) + seconds : seconds
+    rescue StandardError
+      nil
     end
 
     def initialize(proc_root: PROC_ROOT, hostname: Socket.gethostname, current_pid: Process.pid)
@@ -104,26 +158,64 @@ module Diagnostics
 
       dir = File.join(@proc_root, entry)
       status = File.read(File.join(dir, "status"))
+      started_at, uptime_s = proc_start_times(File.join(dir, "stat"))
       {
         pid: entry.to_i,
         ppid: status[/^PPid:\s+(\d+)/, 1]&.to_i,
+        name: status[/^Name:\s+(.+?)\s*$/, 1],
         rss_kb: status[/^VmRSS:\s+(\d+)/, 1]&.to_i,
         threads: status[/^Threads:\s+(\d+)/, 1]&.to_i,
+        uptime_s: uptime_s,
+        started_at: started_at,
         kind: kind_from_cmdline(File.binread(File.join(dir, "cmdline")).tr("\0", " ").strip)
       }
     rescue StandardError
       nil # the process exited while we were reading it
     end
 
+    # Start time and uptime of a process from /proc/<pid>/stat (field 22,
+    # clock ticks since boot) and /proc/uptime.
+    #
+    # The comm field (field 2) is free text — it can contain spaces and
+    # parentheses — so the fields are counted from the LAST ")". After that,
+    # fields[0] is field 3 (state), which makes field 22 fields[19].
+    def proc_start_times(stat_path)
+      uptime = uptime_seconds
+      return [ nil, nil ] if uptime.nil?
+
+      raw = File.read(stat_path)
+      fields = raw[(raw.rindex(")") + 1)..].to_s.split
+      start_ticks = fields[19].to_i
+      return [ nil, nil ] if start_ticks <= 0
+
+      uptime_s = [ (uptime - (start_ticks.to_f / CLK_TCK)).round, 0 ].max
+      [ (Time.now - uptime_s).utc.iso8601, uptime_s ]
+    rescue StandardError
+      [ nil, nil ]
+    end
+
+    # Seconds since boot — the reference /proc/<pid>/stat measures a process
+    # start time from. nil where /proc does not exist (macOS development).
+    def uptime_seconds
+      return @uptime_seconds if defined?(@uptime_seconds)
+
+      @uptime_seconds = File.read(File.join(@proc_root, "uptime")).split.first&.to_f
+    rescue StandardError
+      @uptime_seconds = nil
+    end
+
     # macOS (local development) has no /proc. `ps` is invoked with fixed
     # arguments in array form, so nothing is ever shell-interpolated.
     def ps_table
-      output = IO.popen([ "ps", "-eo", "pid=,ppid=,rss=,command=" ], &:read)
+      output = IO.popen([ "ps", "-eo", "pid=,ppid=,rss=,etime=,command=" ], &:read)
       output.to_s.lines.filter_map do |line|
-        pid, ppid, rss, command = line.strip.split(/\s+/, 4)
+        pid, ppid, rss, etime, command = line.strip.split(/\s+/, 5)
         next unless pid.to_s.match?(/\A\d+\z/)
 
-        { pid: pid.to_i, ppid: ppid.to_i, rss_kb: rss.to_i, threads: nil,
+        uptime_s = self.class.uptime_from_etime(etime)
+        { pid: pid.to_i, ppid: ppid.to_i, name: nil, rss_kb: rss.to_i, threads: nil,
+          uptime_s: uptime_s,
+          started_at: uptime_s ? (Time.now - uptime_s).utc.iso8601 : nil,
           kind: kind_from_cmdline(command.to_s) }
       end
     rescue StandardError
@@ -158,17 +250,18 @@ module Diagnostics
         kind = entry&.dig(:kind) || row[:kind]
         next if kind.nil?
 
-        row.merge(kind: kind, name: entry&.dig(:name), rss_mb: mb(row[:rss_kb]))
+        row.merge(kind: kind, name: entry&.dig(:name) || row[:name], rss_mb: mb(row[:rss_kb]))
       end.sort_by { |row| row[:pid] }
     end
 
     def current_process(table, registered)
       row = table.find { |entry| entry[:pid] == @current_pid } ||
-            { pid: @current_pid, ppid: Process.ppid, rss_kb: nil, threads: nil, kind: nil }
+            { pid: @current_pid, ppid: Process.ppid, name: nil, rss_kb: nil, threads: nil,
+              uptime_s: nil, started_at: nil, kind: nil }
       entry = registered[@current_pid]
 
       row.merge(kind: entry&.dig(:kind) || row[:kind] || kind_from_ps(@current_pid),
-                name: entry&.dig(:name),
+                name: entry&.dig(:name) || row[:name],
                 rss_mb: mb(row[:rss_kb]),
                 gc: gc_stats)
     end

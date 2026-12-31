@@ -29,6 +29,11 @@ module Diagnostics
     # A small, stable subset of GC.stat — the keys that move during a request
     # (`heap_live_slots` growth is what precedes an OOM restart). `time` is
     # total GC time in milliseconds, the same counter Rails prints as "GC: x ms".
+    #
+    # `old_objects` / `old_objects_limit` (issue #222) are the promotion
+    # pressure: when live slots are flat but old objects keep growing, the heap
+    # is being promoted to the old generation faster than it is collected,
+    # which is what turns a slow leak into a bigger resident set.
     def gc_stats
       stat = GC.stat
       {
@@ -38,6 +43,8 @@ module Diagnostics
         heap_live_slots: stat[:heap_live_slots],
         heap_free_slots: stat[:heap_free_slots],
         heap_allocated_pages: stat[:heap_allocated_pages],
+        old_objects: stat[:old_objects],
+        old_objects_limit: stat[:old_objects_limit],
         total_allocated_objects: stat[:total_allocated_objects],
         total_freed_objects: stat[:total_freed_objects],
         malloc_increase_bytes: stat[:malloc_increase_bytes],
@@ -45,6 +52,15 @@ module Diagnostics
       }
     rescue StandardError
       {}
+    end
+
+    # Live threads in this process — Puma's request threads, Solid Queue's
+    # worker/dispatcher/scheduler threads plus the sampler's own. A count that
+    # grows without returning is the other way a Ruby process leaks.
+    def thread_count
+      Thread.list.size
+    rescue StandardError
+      0
     end
   end
 end

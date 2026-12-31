@@ -10,12 +10,22 @@ RSpec.describe Diagnostics::Processes do
 
   after { FileUtils.remove_entry(proc_root) if File.directory?(proc_root) }
 
-  def write_process(pid, cmdline:, ppid: 1, rss_kb: 1024, threads: 5)
+  def write_process(pid, cmdline:, ppid: 1, rss_kb: 1024, threads: 5, start_ticks: nil)
     dir = File.join(proc_root, pid.to_s)
     FileUtils.mkdir_p(dir)
     File.write(File.join(dir, "status"),
                "Name: ruby\nPPid:\t#{ppid}\nThreads:\t#{threads}\nVmRSS:\t#{rss_kb} kB\n")
     File.binwrite(File.join(dir, "cmdline"), "#{cmdline.split(' ').join("\0")}\0")
+    return if start_ticks.nil?
+
+    # /proc/<pid>/stat: "pid (comm) state ppid … itrealvalue starttime …" — the
+    # 19 fields before starttime are fields 3..21, starttime is field 22.
+    fields = [ "S", ppid, 36, 36, 0, -1, 4_194_304 ] + [ 0 ] * 12
+    File.write(File.join(dir, "stat"), "#{pid} (ruby) #{fields.join(' ')} #{start_ticks} 123456 789\n")
+  end
+
+  def write_uptime(seconds)
+    File.write(File.join(proc_root, "uptime"), "#{seconds}.00 #{seconds}.00\n")
   end
 
   def report
@@ -76,5 +86,58 @@ RSpec.describe Diagnostics::Processes do
     write_process(63, cmdline: "solid-queue-worker(1.7.0): waiting for jobs in *")
 
     expect(report[:processes].map { |process| process[:kind] }).to eq([ "solid_queue_worker" ])
+  end
+
+  # Issue #222: a release-phase `bin/rails db:prepare` or a `rails runner` is
+  # still a Ruby process of this app and has to be visible — while an unrelated
+  # command must not be reported at all.
+  it "classifies other Ruby processes without inventing kinds for unrelated commands" do
+    write_process(70, cmdline: "ruby bin/rails db:prepare", rss_kb: 204_800)
+    write_process(71, cmdline: "bundle exec rake solid_queue:clear", rss_kb: 102_400)
+    write_process(99, cmdline: "bash", rss_kb: 4_096)
+
+    expect(report[:processes].map { |process| [ process[:pid], process[:kind] ] })
+      .to eq([ [ 70, "ruby_other" ], [ 71, "ruby_other" ] ])
+  end
+
+  it "reports the process name from /proc/<pid>/status" do
+    write_process(36, cmdline: "puma 8.0.2", rss_kb: 204_800)
+
+    expect(report[:processes].first[:name]).to eq("ruby")
+  end
+
+  it "reports the process start time and uptime from /proc" do
+    write_uptime(100_000)
+    write_process(36, cmdline: "puma 8.0.2", rss_kb: 204_800,
+                      start_ticks: 90_000 * described_class::CLK_TCK)
+
+    process = report[:processes].first
+
+    expect(process[:uptime_s]).to eq(10_000)
+    expect(Time.iso8601(process[:started_at])).to be_within(5).of(Time.now - 10_000)
+  end
+
+  it "skips a process that vanishes while it is being read" do
+    write_process(36, cmdline: "puma 8.0.2", rss_kb: 204_800)
+    vanished = File.join(proc_root, "77")
+    FileUtils.mkdir_p(vanished)
+    File.write(File.join(vanished, "cmdline"), "puma\0")
+
+    expect(report[:processes].map { |process| process[:pid] }).to eq([ 36 ])
+  end
+
+  it "reports old_objects in the GC counters" do
+    write_process(36, cmdline: "puma 8.0.2", rss_kb: 204_800)
+
+    expect(report[:current][:gc]).to include(:old_objects, :old_objects_limit, :heap_allocated_pages)
+  end
+
+  describe ".uptime_from_etime" do
+    it "parses the ps etime formats" do
+      expect(described_class.uptime_from_etime("2-03:04:05")).to eq(183_845)
+      expect(described_class.uptime_from_etime("03:04")).to eq(184)
+      expect(described_class.uptime_from_etime("05")).to eq(5)
+      expect(described_class.uptime_from_etime(nil)).to be_nil
+    end
   end
 end
