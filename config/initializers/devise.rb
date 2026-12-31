@@ -318,9 +318,16 @@ Devise.setup do |config|
   config.jwt do |jwt|
     jwt.secret = Rails.application.secret_key_base
     # Bounded token lifetime (security audit issue #23). Default 7 days;
-    # override with API_SESSION_TTL_DAYS. Clients must
+    # override with API_SESSION_TTL_DAYS (in DAYS). Clients must
     # re-authenticate after expiry.
-    jwt.expiration_time = ENV.fetch("API_SESSION_TTL_DAYS", 7).to_i
+    #
+    # `expiration_time` is in SECONDS: warden-jwt_auth builds the claim as
+    # `exp = iat + expiration_time` (its own default is 3600). Passing the raw
+    # day count minted tokens that lived for 7 *seconds*, so every
+    # authenticated request a few seconds after sign-in answered 401
+    # {"error":"Signature has expired"} (JWT::ExpiredSignature raised by the
+    # devise-jwt Warden strategy). Hence the explicit `.days` conversion.
+    jwt.expiration_time = ENV.fetch("API_SESSION_TTL_DAYS", 7).to_i.days.to_i
     jwt.dispatch_requests = [
       [ "POST", %r{^/api/v1/auth/sign_in$} ],
       [ "POST", %r{^/api/v1/auth/sign_up$} ],
