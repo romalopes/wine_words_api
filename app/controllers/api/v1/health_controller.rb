@@ -31,6 +31,12 @@ class Api::V1::HealthController < ApplicationController
       status: db_ok ? "ok" : "error",
       database: db_ok ? "ok" : "error",
       version: AppVersion::VERSION,
+      # The lifetime every session JWT is signed with (see SessionTtl). Public
+      # on purpose: when the TTL is misconfigured every AUTHENTICATED endpoint
+      # answers 401 "Signature has expired", so this endpoint — the one that
+      # still works — is where the SPA's ApiHealth page reads the real value
+      # and can say "tokens expire after Ns" instead of a wall of 401s.
+      session_ttl_seconds: Warden::JWTAuth.config.expiration_time,
       sentry: {
         initialized: sentry_initialized
       }

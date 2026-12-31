@@ -26,6 +26,19 @@ RSpec.describe "Api::V1::Health", type: :request do
       expect(body["sentry"]).to eq({ "initialized" => false }) # assuming no DSN in test
     end
 
+    it "reports the session TTL the backend signs into every JWT" do
+      get "/api/v1/health"
+      body = JSON.parse(response.body)
+
+      # The effective configured value — the same number warden-jwt_auth bakes
+      # into `exp` — not a recomputation, so a misconfigured boot is visible.
+      expect(body["session_ttl_seconds"]).to eq(Warden::JWTAuth.config.expiration_time)
+      # A seconds-scale value is the days/seconds mix-up: tokens die almost
+      # immediately and every authenticated call answers "Signature has
+      # expired". The SPA's ApiHealth page turns this row red below 1 hour.
+      expect(body["session_ttl_seconds"]).to be >= 1.hour.to_i
+    end
+
     it "includes the application version" do
       get "/api/v1/health"
       body = JSON.parse(response.body)
@@ -36,7 +49,7 @@ RSpec.describe "Api::V1::Health", type: :request do
     it "does not leak environment or stack details" do
       get "/api/v1/health"
       body = JSON.parse(response.body)
-      expect(body.keys).to contain_exactly("status", "database", "version", "sentry")
+      expect(body.keys).to contain_exactly("status", "database", "version", "session_ttl_seconds", "sentry")
     end
 
     it "returns 503 when the database connection fails" do

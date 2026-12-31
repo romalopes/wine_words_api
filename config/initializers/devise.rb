@@ -1,5 +1,11 @@
 # frozen_string_literal: true
 
+# SessionTtl is required explicitly: this initializer runs before Zeitwerk
+# autoloading is set up, so app/ (and lib/) constants are not autoloadable here
+# (see config/application.rb for the same pattern with the mail transports).
+require_relative "../../lib/session_ttl"
+
+
 # Assuming you have not yet modified this file, each configuration option below
 # is set to its default value. Note that some are commented out while others
 # are not: uncommented lines are intended to protect your configuration from
@@ -321,13 +327,13 @@ Devise.setup do |config|
     # override with API_SESSION_TTL_DAYS (in DAYS). Clients must
     # re-authenticate after expiry.
     #
-    # `expiration_time` is in SECONDS: warden-jwt_auth builds the claim as
-    # `exp = iat + expiration_time` (its own default is 3600). Passing the raw
-    # day count minted tokens that lived for 7 *seconds*, so every
-    # authenticated request a few seconds after sign-in answered 401
-    # {"error":"Signature has expired"} (JWT::ExpiredSignature raised by the
-    # devise-jwt Warden strategy). Hence the explicit `.days` conversion.
-    jwt.expiration_time = ENV.fetch("API_SESSION_TTL_DAYS", 7).to_i.days.to_i
+    # SessionTtl converts the DAYS value into the SECONDS `expiration_time`
+    # expects (warden-jwt_auth: `exp = iat + expiration_time`) and guards
+    # against blank / non-numeric / seconds-pasted-by-mistake values — each of
+    # which otherwise produces 401 {"error":"Signature has expired"} on every
+    # authenticated request. The effective lifetime is exposed by the public
+    # GET /api/v1/health as `session_ttl_seconds`.
+    jwt.expiration_time = SessionTtl.expiration_time
     jwt.dispatch_requests = [
       [ "POST", %r{^/api/v1/auth/sign_in$} ],
       [ "POST", %r{^/api/v1/auth/sign_up$} ],
