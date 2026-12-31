@@ -346,6 +346,44 @@ registered there either (`config/initializers/request_memory_monitoring.rb`); th
 specs drive the classes directly with an explicit config, so no example depends
 on the environment.
 
+### Verifying it locally
+
+Monitoring is off by default in development (`MEMORY_MONITORING_ENABLED=false`),
+and even when it is on the `0.05` rate writes a line for only 1 request in 20 —
+a missing line for a fast, successful request is expected, not a failure. To
+watch requests locally, start the server with the monitor on and a rate of `1`
+(every request):
+
+```bash
+MEMORY_MONITORING_ENABLED=true MEMORY_MONITORING_REQUEST_RATE=1 bin/rails server
+curl -s -o /dev/null localhost:3000/api/v1/health      # public, no auth
+grep request_memory log/development.log | tail -1
+```
+
+Expected (the request id, pid and durations vary):
+
+```json
+{"event":"request_memory","ts":"2026-12-31T12:00:00Z","pid":66844,"kind":"ruby_other","request_id":"87e8f914…",
+ "method":"GET","path":"/api/v1/health","route":null,"status":200,"duration_ms":1132.3,"success":true,
+ "error_class":null,"rss_mb_before":132.1,"rss_mb_after":146.3,"rss_delta_mb":14.2,
+ "heap_live_slots_before":441987,"heap_live_slots_after":474064,"gc_count_before":22,
+ "gc_count_after":23,"threads":5}
+```
+
+`kind` is `ruby_other` in local development (`bin/rails server` does not rewrite
+`$0` to `puma 8.0.2 (tcp://…)` the way the Docker entrypoint's Thruster+Puma
+process does — in production it is `puma`). `/up` never appears: it is excluded
+on purpose.
+
+Two things to remember:
+
+* the settings are read **once at boot** — restarting the server is required
+  after changing any `MEMORY_MONITORING_*` variable;
+* with the production rate (`0.05`) most requests write nothing: a 200 that
+  returns in well under `MEMORY_MONITORING_REQUEST_SLOW_MS` only logs when the
+  1-in-20 sample lands. Use `MEMORY_MONITORING_REQUEST_RATE=1` locally, or check
+  for `5xx`/`"success":false` lines, which are always written.
+
 ## Turning it off
 
 Set `MEMORY_MONITORING_ENABLED=false` on both services (and remove
