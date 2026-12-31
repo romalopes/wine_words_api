@@ -55,6 +55,7 @@ module Diagnostics
         kind: Diagnostics::Processes.kind_from_cmdline(current_cmdline),
         rss_mb: Diagnostics::Memory.mb(Diagnostics::Memory.rss_kb),
         threads: Thread.list.size,
+        puma: puma_stats,
         gc: Diagnostics::Memory.gc_stats
       }
     end
@@ -73,6 +74,23 @@ module Diagnostics
       [ $0, *ARGV ].join(" ")
     rescue StandardError
       ""
+    end
+
+    # Request concurrency (issue #220): Puma's own counters — busy threads,
+    # queued backlog, idle capacity — read from the process that serves
+    # requests. nil outside Puma (the Solid Queue processes, rake tasks) or
+    # before a launcher has registered itself; telemetry must never be able to
+    # take the serving process down.
+    def puma_stats
+      return unless defined?(Puma)
+
+      stats = Puma.stats_hash
+      return unless stats.is_a?(Hash)
+
+      stats.transform_keys(&:to_sym)
+           .slice(:running, :backlog, :pool_capacity, :max_threads, :requests_count)
+    rescue StandardError
+      nil
     end
 
     def arm_fork_hook

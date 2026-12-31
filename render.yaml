@@ -59,10 +59,17 @@ services:
         value: "60"
       # No explicit PORT: Render injects it, and Thruster overrides PORT to
       # TARGET_PORT (3000) for the child Puma process it spawns.
+      # Single-process Puma (config/puma.rb maps 1 to workers 0): every extra
+      # worker doubles the Rails heap on a 512 MB starter instance.
       - key: WEB_CONCURRENCY
-        value: "1" # keep at 2 — 10 workers OOM a starter instance
+        value: "1"
+      # Issue #220: 5 -> 3. Three request threads still cover this API's
+      # concurrency, and fewer threads means fewer simultaneous large
+      # (reviews/index, /grouped) payloads and Active Record result sets held
+      # in memory at peak. The database pool stays at 5 either way
+      # (config/database.yml floors max_connections at 5).
       - key: RAILS_MAX_THREADS
-        value: "5"
+        value: "3"
       - key: APP_HOST
         sync: false # set in the dashboard
       # Extra hostnames accepted by ActionDispatch::HostAuthorization, in
@@ -123,6 +130,23 @@ services:
         value: production
       - key: RAILS_LOG_TO_STDOUT
         value: "true"
+      # Issue #220: run the dispatcher, worker and scheduler as THREADS inside
+      # one Ruby process (Solid Queue's documented async supervisor mode,
+      # bin/jobs --mode async) instead of forking four separate Rails heaps
+      # (supervisor + dispatcher + worker + scheduler) into a 512 MB starter
+      # instance. Trade-off, accepted deliberately: no process isolation
+      # between queue roles — a job that hard-crashes takes the supervisor and
+      # every role down with it, and Render restarts the container; Solid
+      # Queue releases the claimed jobs of dead processes when their heartbeat
+      # is pruned, so nothing is lost. `JOB_CONCURRENCY`/`processes` are
+      # ignored in this mode.
+      - key: SOLID_QUEUE_SUPERVISOR_MODE
+        value: "async"
+      # One JSON line per job that ran longer than this (ms) — duration, RSS and
+      # GC counters at completion (see config/initializers/slow_job_logger.rb).
+      # 0 disables.
+      - key: SLOW_JOB_LOG_MS
+        value: "1000"
       - key: JOB_CONCURRENCY
         value: "1" # number of Solid Queue worker processes
       - key: RAILS_MAX_THREADS

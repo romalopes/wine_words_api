@@ -7,6 +7,20 @@ class Api::V1::ReviewsController < ApplicationController
   # ImageAttributes — so cached responses never serve expired image URLs.
   GROUPED_CACHE_TTL = 2.minutes
 
+  # Everything ReviewListSerializer reads for one card, preloaded once per
+  # request instead of once per row (issue #220). `grapes` and `regions` hang
+  # off the reviewed wine, two associations away: without them every card ran
+  # its own `Grape Load` / `Region Load` — the N+1 that showed up as
+  # "51 queries" on GET /api/v1/reviews for a 20-row page. The parents
+  # (`vintage`, `wine`) are already eager-loaded/includes-loaded by every
+  # caller, so the Preloader skips them and the whole request costs exactly two
+  # extra statements (grapes, regions) regardless of page size.
+  REVIEW_LIST_PRELOADS = {
+    categories: [],
+    images: { file_attachment: :blob },
+    vintage: { wine: [ :grapes, :regions, { images: { file_attachment: :blob } } ] }
+  }.freeze
+
   def log_description
     "#{audit_verb} review for \"#{@review&.vintage&.wine&.name}\""
   end
@@ -53,8 +67,7 @@ class Api::V1::ReviewsController < ApplicationController
     # param can't inject SQL; blank/unknown values are ignored (no filter).
     reviews = reviews.where(status: params[:status]) if Review::STATUSES.include?(params[:status])
     reviews = reviews.eager_load({ user: :account }, vintage: :wine)
-                     .preload(:categories, images: { file_attachment: :blob },
-                               vintage: { wine: { images: { file_attachment: :blob } } })
+                     .preload(**REVIEW_LIST_PRELOADS)
     reviews = reviews.joins(:review_categories).where(review_categories: { category_id: params[:category_id] }).distinct if params[:category_id].present?
     reviews = reviews.left_outer_joins(:review_categories).where(review_categories: { id: nil }) if params[:uncategorised] == "true"
     reviews = reviews.where(source: params[:source]) if params[:source].present?
@@ -182,8 +195,7 @@ class Api::V1::ReviewsController < ApplicationController
     review_ids = rows.map(&:id).uniq
     reviews_by_id = Review.where(id: review_ids)
                       .eager_load({ user: :account }, vintage: :wine)
-                      .preload(:categories, images: { file_attachment: :blob },
-                               vintage: { wine: { images: { file_attachment: :blob } } })
+                      .preload(**REVIEW_LIST_PRELOADS)
                       .index_by(&:id)
 
     groups = Hash.new { |h, k| h[k] = [] }
@@ -218,6 +230,25 @@ class Api::V1::ReviewsController < ApplicationController
     reviews.map { |r| ReviewListSerializer.new(r, request.base_url, liked_ids: liked_ids).as_json }
   end
 
+  # `per_page` without `page` still paginates: the caller asked for a bounded
+  # slice, and silently ignoring the cap returned the unpaginated legacy array —
+  # every matching review, serialized with its N+1s, per request. That is
+  # exactly what LinkReviewDialog's debounced search box did on every keystroke
+  # (issue #220). No `page` AND no `per_page` keeps the legacy full-array
+  # contract that form pickers and health checks rely on.
+  def page_params
+    super || implied_page_params
+  end
+
+  def implied_page_params
+    return nil if params[:per_page].blank?
+
+    per_page = params[:per_page].to_i
+    return nil if per_page < 1
+
+    { page: 1, per_page: per_page.clamp(1, Api::Paginatable::MAX_PER_PAGE) }
+  end
+
   def my_reviews
     # "My Reviews" list. Preload the associations the serializer reads
     # (`categories`, `images`) alongside the wine/vintage/user chain, otherwise
@@ -230,7 +261,7 @@ class Api::V1::ReviewsController < ApplicationController
     reviews = Review.where(user: current_user)
                     .by_recency
                     .includes({ user: :account }, vintage: :wine)
-                    .preload(:categories, images: { file_attachment: :blob })
+                    .preload(**REVIEW_LIST_PRELOADS)
     liked_ids = Likes.liked_ids_for(reviews, current_user)
     render json: reviews.map { |r| ReviewListSerializer.new(r, request.base_url, liked_ids: liked_ids).as_json }
   end
@@ -452,9 +483,11 @@ class Api::V1::ReviewsController < ApplicationController
     scope = scope.where(user: current_user) if params[:scope] == "mine" && current_user
     scope = scope.where(status: params[:status]) if Review::STATUSES.include?(params[:status])
     unless skip_eager_load
+      # Same preloads as the plain listing: a `q` search renders the same
+      # ReviewListSerializer cards, so without REVIEW_LIST_PRELOADS the search
+      # path would keep the per-card Grape/Region N+1 alive (issue #220).
       scope = scope.eager_load({ user: :account }, vintage: :wine)
-                       .preload(:categories, images: { file_attachment: :blob },
-                                vintage: { wine: { images: { file_attachment: :blob } } })
+                   .preload(**REVIEW_LIST_PRELOADS)
     end
 
     # Build WHERE conditions using trigram similarity with EXISTS for associations

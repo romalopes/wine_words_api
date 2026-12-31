@@ -1,10 +1,18 @@
 default: &default
   dispatchers:
-    - polling_interval: 1
-      batch_size: 500
+    # Issue #220 (conservative start): batch 500 -> 100 and poll 1s -> 5s.
+    # The dispatcher fetches and moves job rows on every poll, so a 1 s
+    # interval mostly allocated objects for jobs that were not there. The
+    # trade-off, accepted deliberately: an enqueued job can wait up to ~5 s
+    # before it is dispatched to a worker.
+    - polling_interval: 5
+      batch_size: 100
   workers:
     - queues: "*"
-      threads: 2
+      # One execution thread: the queue volume (analytics ingest, e-mails,
+      # notifications) does not need more, and each extra thread is another
+      # connection and another concurrent job's objects in memory.
+      threads: 1
       processes: <%= ENV.fetch("JOB_CONCURRENCY", 1) %>
       polling_interval: 1.0
 

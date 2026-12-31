@@ -18,6 +18,24 @@ RSpec.describe Diagnostics::ProcessSampler do
     expect(sample[:gc]).to include(:heap_live_slots, :major_gc_count, :time_ms)
   end
 
+  # Issue #220: the sample carries Puma's request-concurrency counters. Outside
+  # a Puma server (Solid Queue processes, rake tasks, this spec) there is no
+  # launcher, so the key must be nil rather than raising.
+  it "reports nil puma counters outside a Puma server" do
+    expect(described_class.new.sample[:puma]).to be_nil
+  end
+
+  it "exposes Puma's request counters when a launcher is registered" do
+    allow(Puma).to receive(:stats_hash).and_return(
+      { "started_at" => "2026-12-31T00:00:00Z", "running" => 3, "backlog" => 1,
+        "pool_capacity" => 2, "max_threads" => 3, "requests_count" => 41 }
+    )
+
+    expect(described_class.new.sample[:puma]).to include(
+      running: 3, backlog: 1, pool_capacity: 2, max_threads: 3, requests_count: 41
+    )
+  end
+
   it "writes one JSON line per sample so Render's log can be grepped" do
     io = StringIO.new
     sampler = described_class.new(logger: Logger.new(io), interval: 60)

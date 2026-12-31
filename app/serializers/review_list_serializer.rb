@@ -12,7 +12,6 @@ class ReviewListSerializer
   end
 
   def as_json
-    wine = @review.vintage&.wine
     {
       id: @review.id,
       slug: @review.slug,
@@ -22,9 +21,9 @@ class ReviewListSerializer
       status: @review.status,
       source: @review.source,
       reviewer_name: @review.user&.display_name || @review.user&.email || "Unknown",
-      wine_name: @review.vintage&.wine&.name,
-      wine_slug: @review.vintage&.wine&.slug,
-      producer_id: @review.vintage&.wine&.producer_id,
+      wine_name: wine&.name,
+      wine_slug: wine&.slug,
+      producer_id: wine&.producer_id,
       vintage_year: @review.vintage&.year,
       vintage_no_vintage: @review.vintage&.no_vintage,
       category: @review.categories.map(&:name).join(", ").presence,
@@ -45,8 +44,17 @@ class ReviewListSerializer
 
   private
 
+  # The reviewed wine (vintage -> wine). Memoised (mirrors ReviewSerializer):
+  # `as_json` reads it five times (name, slug, producer_id, grapes, regions)
+  # and `wine_image_url` a sixth — without the memo each read re-walked the
+  # vintage association for every card in the listing (issue #220).
+  def wine
+    return @wine if defined?(@wine)
+
+    @wine = @review.vintage&.wine
+  end
+
   def wine_image_url
-    wine = @review.vintage&.wine
     return nil unless wine&.images&.any?
 
     images = ordered_images(wine)
