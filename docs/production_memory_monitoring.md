@@ -1,7 +1,9 @@
 # Production memory monitoring
 
 Free, in-process monitoring of Puma and Solid Queue memory on the existing Render
-services (issue [#222](https://github.com/romalopes/wine_words_api/issues/222)).
+services (issue [#222](https://github.com/romalopes/wine_words_api/issues/222),
+plus the per-request instrumentation of issue
+[#221](https://github.com/romalopes/wine_words_api/issues/221) phase 5).
 No extra Render service, no paid monitoring provider, no new gem.
 
 Everything is written to the normal Rails log (stdout on Render), one JSON object
@@ -11,7 +13,7 @@ per line, so it can be grepped in the Render **Logs** tab.
 
 | Service | Process (kind) | What it logs |
 | --- | --- | --- |
-| `wine-words-api` (web) | `thruster`, `puma` | Puma's own `process_memory`; the container's `container_memory` |
+| `wine-words-api` (web) | `thruster`, `puma` | Puma's own `process_memory`; the container's `container_memory`; one `request_memory` per sampled request |
 | `wine-words-worker` | `solid_queue_supervisor` (async supervisor mode) | the supervisor's own `process_memory`; the container's `container_memory`; one `job_memory` per job |
 
 Processes are identified dynamically on every sample — no PID is ever hardcoded
@@ -39,6 +41,13 @@ Worker only:
 | --- | --- | --- |
 | `MEMORY_MONITORING_JOB_LOG_MS` | `1000` | Jobs slower than this write a `job_memory` line. `0` = every job, `off` = no job lines. |
 
+Web only (`wine-words-api`; the worker serves no HTTP):
+
+| Variable | Value | Meaning |
+| --- | --- | --- |
+| `MEMORY_MONITORING_REQUEST_RATE` | `0.05` | Share of requests that write a `request_memory` line, `0..1`. `0` = only slow/failed requests, `off` = no request lines at all. |
+| `MEMORY_MONITORING_REQUEST_SLOW_MS` | `1000` | Requests slower than this are always written. `0` = every request, `off`/negative = that trigger is off. A non-numeric value falls back to `1000`, never to `0`. |
+
 Backward compatibility (no action needed, but do not be surprised by it):
 
 * `RSS_SAMPLER_INTERVAL` (pre-#222) still turns the sampler on when
@@ -55,7 +64,7 @@ Backward compatibility (no action needed, but do not be surprised by it):
 Nothing here changes Puma, Solid Queue or `config/queue.yml`: these variables only
 decide what gets logged.
 
-## The three log lines
+## The four log lines
 
 ### `process_memory` — one per Ruby process per interval
 
@@ -114,18 +123,63 @@ A failing job logs the same line with `"success":false` and the exception
 **class** in `error_class` (never its message). The exception is re-raised
 untouched, so `retry_on` / `discard_on` / `rescue_from` behave exactly as before.
 
+### `request_memory` — one per sampled request (web service, issue #221 phase 5)
+
+RSS, heap live slots and GC count before and after the request, with the method,
+path, status and duration. Written by a plain Rack middleware
+(`Diagnostics::RequestInstrumentation`, registered first in the stack by
+`config/initializers/request_memory_monitoring.rb`), so it also sees the requests
+that never reach a controller: Rack::Attack 429s, CORS preflight, the force_ssl
+redirect and routing errors.
+
+```json
+{"event":"request_memory","ts":"2026-12-31T12:00:00Z","pid":36,"kind":"puma","request_id":"9f0c…",
+ "method":"GET","path":"/api/v1/reviews","route":null,"status":200,"duration_ms":412.6,
+ "success":true,"error_class":null,"rss_mb_before":181.2,"rss_mb_after":196.8,"rss_delta_mb":15.6,
+ "heap_live_slots_before":412000,"heap_live_slots_after":548730,"gc_count_before":31,"gc_count_after":33,
+ "threads":7}
+```
+
+**Which requests are written** — three independent triggers, any of them writes:
+
+1. a random sample of `MEMORY_MONITORING_REQUEST_RATE` of the traffic (5%);
+2. every request slower than `MEMORY_MONITORING_REQUEST_SLOW_MS` (1 s);
+3. every 5xx and every request whose app raised (`"success":false`, exception
+   **class** only in `error_class`).
+
+Triggers 2 and 3 apply even when the rate is `0`, which is what makes a small
+sample safe: the requests that actually move the RSS are never dropped. A
+request that is not written still reads `/proc` once before and once after —
+about 0.1 ms — so `rss_delta_mb` is real for every line that exists.
+
+What is **never** logged: query string, params, headers, cookies, body, user or
+e-mail. Only the method, the path and numbers — `path` is the raw `PATH_INFO`
+(ids are opaque), and `route` holds the matched route pattern when Rails set
+one, otherwise `null`.
+
+Never breaks a request: the app is called outside any rescue (exceptions
+propagate untouched and the line is written from the `ensure`), and every read
+and every `Rails.logger.info` call is rescued — a failing logger cannot turn a
+200 into a 500.
+
+Health-check and static paths (`/up`, `/assets`, `/favicon*`, `/robots.txt`) are
+skipped: they would only add noise to the log.
+
 ## Reading it in the Render log tab
 
 The Rails logger prefixes each line with its own timestamp and severity; the
 payload is the JSON from the first `{`. Search for the event name:
 
 * everything the monitor writes: `"event":"` — or `process_memory`,
-  `container_memory`, `job_memory`
+  `container_memory`, `job_memory`, `request_memory`
 * Puma only: `"kind":"puma"`
 * Solid Queue only: `"kind":"solid_queue`
 * the container total: `container_memory` then read `totals.rss_mb`
 * jobs that failed: `"success":false`
 * the queue depth: `container_memory` then read `queue`
+* the requests that moved the memory: `request_memory` then compare
+  `rss_delta_mb` — one request id can be matched against the Rails
+  `Completed …` line and the Sentry trace for the same request.
 
 From a local shell you can also turn a copied log into a trend, every container
 total in order:
@@ -163,10 +217,70 @@ from the minutes before the restart:
 | `totals.rss_mb` climbing towards ~512 MB and the process restarting right after | **OOM** — memory pressure. Look at which process grew (`processes[].rss_mb`), then at its `gc.heap_live_slots` / `old_objects`. |
 | `gc.heap_live_slots` flat but `old_objects` and `rss_mb` growing | Promotion pressure / native memory, not Ruby object retention — `malloc_increase_bytes` says whether the growth is attributed to malloc. |
 | `rss_mb` jumping on specific `job_memory` lines (large `rss_delta_mb`) | One job class is the spike. Compare `rss_mb_after` with the container limit. |
+| One `request_memory` line with a large `rss_delta_mb` (and `heap_live_slots_after` far above `_before`) | That request is the spike — match its `request_id` to the Rails `Completed …` line (same id) to see the endpoint and the SQL it ran. |
+| `request_memory` lines with `heap_live_slots_after` returning to `_before`, and `gc_count_after > gc_count_before` | GC collected the request's garbage — the memory came back, no leak. |
+| `heap_live_slots_after` growing line after line, `gc_count` flat | Objects survive the request and GC is not running — the signature of a leak. |
+| `process_memory` with `puma.backlog > 0` or `puma.pool_capacity` at 0 | Puma's 3 threads are saturated; requests are queueing (see "Puma thread saturation"). |
 | `queue.ready` growing while `queue.claimed` stays 0 | The dispatcher/worker is not keeping up (or is not running at all). |
 | `queue.failed` growing | A retry storm — jobs fail and are retried over and over. |
 | RSS flat, restart still happening | Not memory: a deploy, a crash (check Sentry) or a Render health-check failure. |
 | `processes[]` shows a second `solid_queue_*` in the web service | The duplicate-supervisor misconfiguration above. |
+
+### Puma thread saturation
+
+`puma` on the `process_memory` line is Puma's own `Puma.stats_hash`:
+
+* `running` — threads busy right now, `max_threads` — the configured maximum
+  (`RAILS_MAX_THREADS=3`);
+* `pool_capacity` — idle threads still able to take a request
+  (`max_threads - running`);
+* `backlog` — requests accepted by the socket but waiting for a free thread.
+
+`backlog > 0` or `pool_capacity == 0` lines up with a slow `request_memory`
+duration: the requests are queueing, not necessarily leaking. Sustained
+saturation at 3 threads is a **capacity** problem, not a memory one — check
+whether `duration_ms` in `request_memory` grows while `backlog` does.
+
+### Comparing with Render's memory graphs
+
+Render's Memory graph for a service plots that container's total resident
+memory — the number to compare with `container_memory.totals.rss_mb`, not with a
+single process. The web service's total is Thruster (~9 MB) plus Puma; the
+worker's is the single supervisor in async mode.
+
+1. Note the restart time in Render's **Events**.
+2. Open the Logs tab and find the last `container_memory` line before it:
+   `totals.rss_mb` should be near the instance's limit (512 MB on the starter
+   plan) for an OOM restart, and low for a deploy, crash or health-check restart.
+3. If it is near the limit, read `processes[].rss_mb` in that line to see which
+   process owned the memory, then its `process_memory` lines before it for the
+   trend: `rss_mb` against `gc.heap_live_slots` / `old_objects`.
+4. The two graphs are sampled differently — Render's every few seconds, ours
+   every `MEMORY_MONITORING_INTERVAL` (60 s) — so a spike that Render shows
+   between two of our samples is only visible in the `request_memory` /
+   `job_memory` line that caused it. That is exactly what those lines are for.
+5. A restart on the **worker** and a restart on the **web** service are separate
+   containers with separate graphs and separate log streams: the two never
+   appear in the same `container_memory` line.
+
+## Sentry vs. this monitoring
+
+Sentry is kept exactly as it is (`config/initializers/sentry.rb`), and nothing
+here duplicates it:
+
+* Sentry's performance data (`traces_sample_rate = 0.05` in production) is the
+  **transaction** view: sampled spans with SQL and view timings, visible in the
+  Sentry UI, and only collected when `SENTRY_DSN` is set on the service (it is
+  not in `render.yaml`, so check the dashboard).
+* It carries no RSS, no heap size and no GC counters, and it is not in the
+  Render log stream — so it cannot answer "did *this* request grow the heap",
+  which is the question a Render memory restart asks.
+* `request_memory` complements it: same request id, different data. Use Sentry
+  to see *where* a slow request spent its time, and `request_memory` /
+  `process_memory` to see *what it cost in memory*.
+* If `RAILS_LOG_LEVEL` is `debug` on the dashboard, Rails already writes a lot
+  per request; set it to `info` to keep the log volume down (nothing here
+  requires `debug`).
 
 ## Admin endpoint
 
@@ -192,6 +306,15 @@ endpoint.
   discarded.
 * `MEMORY_MONITORING_JOB_LOG_MS=0` logs every job — accurate but noisy, since the
   analytics beacon enqueues an `Analytics::IngestJob` per event.
+* `request_memory` measures the request up to the moment the headers are
+  returned. For the JSON API that is the whole request (Rails renders the body
+  before returning); a streaming body would be under-measured. A request that
+  never got a response (a killed worker, an OOM) leaves no line at all — the
+  absence of a line for an endpoint is itself a signal.
+* The request line carries the path, never the query string, so two requests to
+  the same endpoint with different filters are indistinguishable in the log —
+  pair `request_id` with the Rails `Completed …` line or Sentry when that
+  matters.
 * Monitoring never raises into the application: every read is rescued and
   returns `nil`/`{}` instead.
 
@@ -199,6 +322,10 @@ endpoint.
 
 * Per job: two `/proc/self/status` reads and two `GC.stat` calls — roughly 0.1 ms,
   no database query.
+* Per HTTP request: the same two `/proc` reads and two `GC.stat` calls (~0.1 ms)
+  before and after the response, plus a JSON line for the sampled/slow/failed
+  ones. No database query, no allocation of a request object. When monitoring is
+  off the middleware is a pass-through that reads nothing.
 * Per interval per process: one `/proc` scan of the container's processes. The
   container line adds one Solid Queue registry query and one queue-depth query.
 * One extra thread per Ruby process, named `process-sampler`. It is re-armed
@@ -209,17 +336,24 @@ endpoint.
 
 ```bash
 bundle exec rspec spec/services/diagnostics spec/jobs/concerns/diagnostics spec/requests/api/v1/health_spec.rb
-bundle exec rubocop app/services/diagnostics app/jobs config/initializers/process_sampler.rb
+bundle exec rubocop app/services/diagnostics app/jobs config/initializers/process_sampler.rb config/initializers/request_memory_monitoring.rb
+bundle exec rails zeitwerk:check
 ```
 
 The sampler thread is never started by the test suite (`Rails.env.test?` guard in
-`config/initializers/process_sampler.rb`); the specs drive the classes directly.
+`config/initializers/process_sampler.rb`), and the request middleware is not
+registered there either (`config/initializers/request_memory_monitoring.rb`); the
+specs drive the classes directly with an explicit config, so no example depends
+on the environment.
 
 ## Turning it off
 
 Set `MEMORY_MONITORING_ENABLED=false` on both services (and remove
 `RSS_SAMPLER_INTERVAL` from the dashboard if it is still there). With it off no
-thread starts, no `process_memory`/`container_memory` lines are written, and
-`job_memory` is a no-op on the job hot path.
+thread starts, no `process_memory`/`container_memory`/`request_memory` lines are
+written, and `job_memory` is a no-op on the job hot path.
+
+To silence only the request lines and keep everything else, set
+`MEMORY_MONITORING_REQUEST_RATE=off` on the web service.
 
 

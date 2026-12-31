@@ -61,6 +61,16 @@ services:
         value: "true"
       - key: MEMORY_MONITORING_INTERVAL
         value: "60"
+      # Issue #221, phase 5: one "request_memory" line per sampled request (RSS,
+      # heap live slots and GC count before/after, with method, path, status and
+      # duration). 5% of the traffic is sampled and every slow or failed request
+      # is always logged, so the log volume stays bounded while the requests
+      # that actually move the RSS are never dropped. Web service only — the
+      # worker serves no HTTP. See docs/production_memory_monitoring.md.
+      - key: MEMORY_MONITORING_REQUEST_RATE
+        value: "0.05"
+      - key: MEMORY_MONITORING_REQUEST_SLOW_MS
+        value: "1000"
       # No explicit PORT: Render injects it, and Thruster overrides PORT to
       # TARGET_PORT (3000) for the child Puma process it spawns.
       # Single-process Puma (config/puma.rb maps 1 to workers 0): every extra
